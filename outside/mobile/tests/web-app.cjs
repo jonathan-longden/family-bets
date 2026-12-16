@@ -369,7 +369,7 @@ async function main() {
     banks.NO_PLACE.forEach(p => flat.push(['noplace', p]));
 
     /* Word boundaries matter: SCRAPER is not swearing. */
-    const swears = /\b(fuck|shit|bastard|bollock|arse|piss|wank|twat|bugger|crap|bloody|damn|sod)\w*/i;
+    const swears = /\b(mother)?(fuck|shit|shat|shag|bastard|bollock|arse|piss|wank|twat|bugger|crap|bloody|damn|sod|tit|knob|dick|bellend|prick|tosser|pigshit)\w*/i;
     out.lineCount = flat.length;
     out.malformed = flat.filter(([, p]) => !Array.isArray(p) || p.length !== 2 || !p[0] || !p[1]).length;
     out.dirtyClean = flat.filter(([, p]) => swears.test(p[1])).map(([k, p]) => k + ': ' + p[1]);
@@ -418,8 +418,11 @@ async function main() {
   ok('no line is a stub', voice.emptyish === 0, String(voice.emptyish));
   ok('day lines fit the narrow column they live in',
     voice.longestDayLine <= 30, 'longest is ' + voice.longestDayLine + ' characters');
-  ok('swearing is seasoning, not the meal',
-    voice.swearyShare > 0.05 && voice.swearyShare < 0.5,
+  /* This used to cap the swearing at half. Jonathan asked for the opposite:
+     with swearing on, a line that could have come off any other weather app
+     has no business being here. */
+  ok('swearing is the meal now, not the seasoning',
+    voice.swearyShare > 0.75,
     Math.round(voice.swearyShare * 100) + '% of lines swear');
 
   /* ------------------------------------------------- suite: the library itself */
