@@ -1957,6 +1957,17 @@
     return storm.level;
   };
 
+  /* The banks are written in capitals because the headline shouts. Everything
+     under it says the same words in an ordinary voice, so the one line that
+     does shout still lands. */
+  var KEEP = /\b(i|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jesus)\b/g;
+  function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+  V.calm = function (text) {
+    return text.toLowerCase()
+      .replace(KEEP, cap)
+      .replace(/(^|[.!?]\s+)([a-z])/g, function (m, gap, letter) { return gap + letter.toUpperCase(); });
+  };
+
   V.stormLine = function (storm, settings, now) {
     var situation = V.stormSituation(storm);
     var bank = STORM[situation] || STORM.clear;

@@ -479,7 +479,10 @@ function renderHero(now) {
   $('nowIcon').textContent = W.icon({
     code: n.code, feels: n.feels, mm: n.mm, prob: n.prob, gust: n.gust, day: n.day
   });
-  $('nowCond').textContent = W.skyName(n.code);
+  $('nowCond').textContent = W.skyNow(n);
+  var rain = W.rainAhead(forecast, now, 12);
+  $('nowRain').hidden = rain === null;
+  $('nowRain').textContent = rain === null ? '' : 'Rain ' + Math.round(rain) + '% · next 12 hrs';
   $('shout').textContent = V.headline(forecast, state, now).text;
 }
 
@@ -516,7 +519,7 @@ function renderStorm(now) {
 
   card.className = 'card storm storm--' + storm.level;
   $('stormStatus').textContent = V.stormStatus(storm);
-  $('stormLine').textContent = V.stormLine(storm, state, now);
+  $('stormLine').textContent = V.calm(V.stormLine(storm, state, now));
 
   /* When, in the user's own clock. Only shown when there is something to put
      a time on — "all clear between 2 and 5" would be nonsense. */
@@ -547,10 +550,19 @@ function renderStorm(now) {
 
   renderStormStrip(storm);
 
+  /* Nothing in any of the next 24 hours: fold the card down to a line. It is
+     only allowed to fold when the whole timeline is calm, not just the 12
+     hours the badge is judged on, so trouble tomorrow is never hidden. */
+  var quiet = storm.level === 'clear' && storm.timeline.length >= 24 &&
+    !storm.timeline.some(function (h) { return h.score >= 20; });
+  if (quiet) card.className += ' storm--quiet';
+
   /* The small print, and it is not decoration. Somebody deciding whether to
      walk the dog deserves to know this is a forecast rather than radar. */
   $('stormFoot').textContent = storm.level === 'clear'
-    ? 'Based on the forecast for the next 12 hours. Not live radar.'
+    ? (quiet
+      ? 'Forecast for the next 24 hours. Not live radar.'
+      : 'All clear for the next 12 hours. The bars show the next 24. Not live radar.')
     : 'From the forecast, not live radar. Check an official warning before travelling.';
 }
 
@@ -626,7 +638,7 @@ function renderMoments(now) {
     el.className = 'moment';
     el.innerHTML = '<span class="moment-icon" aria-hidden="true"></span><span class="moment-text"></span>';
     el.querySelector('.moment-icon').textContent = m.icon;
-    el.querySelector('.moment-text').textContent = m.text;
+    el.querySelector('.moment-text').textContent = V.calm(m.text);
     wrap.appendChild(el);
   });
 }
@@ -642,7 +654,7 @@ function renderFacts(now) {
   var facts = $('facts');
   facts.innerHTML = '';
   fact(facts, '🌡️', 'Feels like', W.temp(n.feels, state.units));
-  fact(facts, '☔', 'Rain chance', (n.prob || 0) + '%');
+  fact(facts, '☔', 'Rain this hour', (n.prob || 0) + '%');
   fact(facts, '🌧️', 'Rain so far', Math.round((n.mm || 0) * 10) / 10 + ' mm');
   fact(facts, '💨', 'Wind', W.speed(n.wind, state.units));
   fact(facts, '🌬️', 'Gusts', W.speed(n.gust, state.units));

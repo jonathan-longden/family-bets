@@ -165,8 +165,9 @@ body {
 }
 .hero-side { text-align: right; min-width: 0; }
 .hero-icon { font-size: 3rem; line-height: 1; }
-.hero-cond { color: var(--dim); font-size: .9rem; margin-top: 4px; font-weight: 600; }
+.hero-cond { text-wrap: balance; color: var(--dim); font-size: .9rem; margin-top: 4px; font-weight: 600; }
 .hero-feels { color: var(--dim); font-size: .95rem; margin-top: 8px; font-weight: 600; }
+.hero-rain { white-space: nowrap; color: var(--ink); font-size: .95rem; margin-top: 5px; font-weight: 700; }
 .hero .shout { margin-top: 18px; }
 
 /* ------------------------------------------------------------------- facts */
@@ -265,7 +266,7 @@ body {
 .day-btn {
   width: 100%;
   display: grid;
-  grid-template-columns: 56px 26px 1fr 38px 58px;
+  grid-template-columns: 74px 26px 1fr 38px 58px;
   align-items: center;
   gap: 8px;
   background: none;
@@ -639,6 +640,12 @@ select { appearance: none; }
   line-height: 1.35;
   letter-spacing: -0.01em;
 }
+/* All clear for a full day: one quiet line, no chart of nothing. */
+.storm--quiet { padding-block: 14px; }
+.storm--quiet .card-head { margin-bottom: 0; align-items: center; }
+.storm--quiet .storm-line { margin-top: 6px; font-size: .95rem; font-weight: 600; letter-spacing: 0; }
+.storm--quiet .storm-strip, .storm--quiet .storm-axis, .storm--quiet .storm-causes { display: none; }
+.storm--quiet .storm-foot { margin-top: 3px; }
 .storm-when { margin: 7px 0 0; font-size: .88rem; color: var(--dim); }
 
 .storm-causes { list-style: none; margin: 11px 0 0; padding: 0; display: grid; gap: 6px; }

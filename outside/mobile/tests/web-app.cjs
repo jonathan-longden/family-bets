@@ -770,6 +770,8 @@ async function main() {
     icon: document.getElementById('nowIcon').textContent,
     feels: document.getElementById('nowFeels').textContent,
     cond: document.getElementById('nowCond').textContent,
+    rain: document.getElementById('nowRain').textContent,
+    calmLines: [...document.querySelectorAll('.moment-text, #stormLine')].map(e => e.textContent),
     brief: document.getElementById('briefText').textContent,
     mood: document.getElementById('moodText').textContent,
     timeline: Array.from(document.querySelectorAll('#timeline .move')).map(m => m.textContent),
@@ -807,7 +809,9 @@ async function main() {
   ok('feels like', screen.facts.some(f => /^Feels like=/.test(f)), screen.facts.join(', '));
   ok('humidity', screen.facts.some(f => /^Humidity=52%/.test(f)), screen.facts.join(', '));
   ok('wind', screen.facts.some(f => /^Wind=12 km\/h/.test(f)), screen.facts.join(', '));
-  ok('rain chance', screen.facts.some(f => /^Rain chance=/.test(f)), screen.facts.join(', '));
+  ok('rain chance for this hour', screen.facts.some(f => /^Rain this hour=/.test(f)), screen.facts.join(', '));
+  ok('the rain ahead is at the top, and says what hours it covers', /^Rain \d+% · next 12 hrs$/.test(screen.rain), screen.rain);
+  ok('only the headline shouts', screen.calmLines.every(t => t !== t.toUpperCase()), screen.calmLines.join(' | '));
   ok('sunrise and sunset', screen.facts.some(f => /^Sunrise=/.test(f)) && screen.facts.some(f => /^Sunset=/.test(f)), screen.facts.join(', '));
   ok('visibility', screen.facts.some(f => /^Visibility=/.test(f)), screen.facts.join(', '));
   eq('twenty-four hours are drawn', screen.hours, 24);
@@ -1226,6 +1230,7 @@ async function main() {
         axis: [...document.querySelectorAll('#stormAxis span')].map(s => s.textContent),
         axisHidden: document.getElementById('stormAxis').getAttribute('aria-hidden'),
         flat: /storm-strip--flat/.test(strip.className),
+        stripShown: getComputedStyle(strip).display !== 'none',
         heading: document.getElementById('stormHeading').textContent,
         labelled: card.getAttribute('aria-labelledby'),
         badgeRole: document.getElementById('stormStatus').getAttribute('role'),
@@ -1258,6 +1263,22 @@ async function main() {
     !calmScreen.said.split(/(?<=[.!?])\s+/)
       .some(s => /\b(storm|thunder|hail)\b/i.test(s) && !/\b(no|not|nothing|never|without)\b/i.test(s)),
     calmScreen.said);
+  ok('a calm day folds the chart away', !calmScreen.stripShown && /storm--quiet/.test(calmScreen.classes), calmScreen.classes);
+  ok('and quotes the same 24 hours it checked', /next 24 hours/.test(calmScreen.foot), calmScreen.foot);
+  const helpers = await page.evaluate(() => {
+    const W = window.Weather, V = window.Voice, f = { hours: [], offset: 0 };
+    for (let i = 0; i < 24; i++) f.hours.push({ t: i * 3600, prob: i === 5 ? 80 : (i === 20 ? 95 : 10) });
+    const none = { offset: 0, hours: f.hours.map(h => ({ t: h.t, prob: null })) };
+    return { likely: W.skyNow({ code: 3, prob: 70 }), dry: W.skyNow({ code: 3, prob: 20 }),
+      wet: W.skyNow({ code: 63, prob: 90 }), ahead: W.rainAhead(f, 0, 12), none: W.rainAhead(none, 0, 12),
+      calm: V.calm('RAIN AT 18:00. I WARNED YOU. SEE YOU FRIDAY? FINE.') };
+  });
+  eq('an umbrella over a dry sky is explained in words', helpers.likely, 'Overcast, rain likely');
+  eq('a dry sky is left alone', helpers.dry, 'Overcast');
+  ok('rain that is already falling is not called likely', !/likely/.test(helpers.wet), helpers.wet);
+  eq('rain ahead is the worst of the next 12 hours, no further', helpers.ahead, 80);
+  eq('and nothing when the forecast gives none', helpers.none, null);
+  eq('the quieter voice keeps its capitals where they belong', helpers.calm, 'Rain at 18:00. I warned you. See you Friday? Fine.');
   eq('the card is called Storm, not Storm Watch', calmScreen.heading, 'Storm');
   ok('so the heading can never read as a second status badge',
     !['ALL CLEAR', 'KEEP AN EYE ON IT', 'STORM WATCH', 'STORM NOW']
@@ -1285,6 +1306,7 @@ async function main() {
   ok('hail gets named when the code says hail',
     hailScreen.causes.some(c => /hail/i.test(c)), JSON.stringify(hailScreen.causes));
   const windScreen = await showStorm(stormCases.windy);
+  ok('weather worth watching keeps its chart', windScreen.stripShown && !/storm--quiet/.test(windScreen.classes), windScreen.classes);
   ok('a wind-driven watch never mentions thunder or hail',
     !/thunder|hail/i.test(windScreen.causes.join(' ')), JSON.stringify(windScreen.causes));
 

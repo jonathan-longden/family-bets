@@ -142,6 +142,24 @@
 
   W.sky = function (code) { return CODES[code] || ['Unsettled', 'unsettled', 'cloud']; };
   W.skyName = function (code) { return W.sky(code)[0]; };
+
+  /* What the sky is called next to the icon. A dry hour with rain very likely
+     in it is drawn as an umbrella (see W.icon), so the words have to say why:
+     an umbrella over the bare word "Overcast" reads as a mistake. */
+  var DRY = { clear: 1, cloud: 1, grey: 1 };
+  W.skyNow = function (h) {
+    return W.skyName(h.code) + (DRY[W.family(h.code)] && h.prob >= 60 ? ', rain likely' : '');
+  };
+
+  /* The highest hourly chance of rain in the hours ahead, or null where the
+     forecast gives none. The chance for this one hour is no use to somebody
+     deciding whether to take a coat. */
+  W.rainAhead = function (forecast, now, hours) {
+    var known = W.hoursFrom(forecast, now, hours)
+      .map(function (h) { return h.prob; })
+      .filter(function (p) { return typeof p === 'number'; });
+    return known.length ? Math.max.apply(null, known) : null;
+  };
   W.skyPhrase = function (code) { return W.sky(code)[1]; };
   W.family = function (code) { return W.sky(code)[2]; };
 
