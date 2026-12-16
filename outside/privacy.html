@@ -59,16 +59,13 @@
 
   <h1>Privacy</h1>
   <p class="sub">Blooming Weather — the polite name on a weather app with a mouth on it.</p>
-  <p class="when">Last updated 13 November 2026</p>
+  <p class="when">Last updated 16 December 2026</p>
 
   <div class="box">
-    <p><strong>The short version.</strong> Blooming Weather stores your saved places, settings and
-      cached forecasts on your device. When you use online features, information is sent to the
-      services that provide weather, map tiles, warnings, advertising or purchase verification.
-      The app has no sign-in account or separate analytics SDK, although AdMob may process
-      analytics-related information as described below. On Android, Premium is a £4.79 one-time
-      lifetime purchase through Google Play and removes adverts after our verification Worker
-      confirms the purchase.</p>
+    <p><strong>The short version.</strong> No account, no adverts, no purchases and no analytics.
+      Your saved places, settings and cached forecasts stay on your device. To fetch a forecast, the
+      app sends the place's coordinates to Open-Meteo, the weather service. That is the only company
+      the app itself talks to.</p>
   </div>
 
   <h2>Location and saved places</h2>
@@ -101,91 +98,27 @@
       and the weather fields requested by the app. Coordinates from live location and place search
       are rounded to four decimal places by the app; imported place coordinates may have greater
       precision.</li>
-    <li>Place searches include the text you entered. Open-Meteo and the other internet services
-      contacted by the app can receive normal connection data such as your IP address and request
+    <li>Place searches include the text you entered. Open-Meteo
+      receives normal connection data such as your IP address and request
       details.</li>
   </ul>
-
-  <h2>Storm Tracker, warnings and map</h2>
-  <p>The Storm Tracker map uses the OpenFreeMap style at
-    <code>tiles.openfreemap.org</code>. Loading the map causes the device to request map style and
-    tile resources; the map is centred on the selected place when one is available. OpenFreeMap's
-    service can therefore receive connection data, including your IP address and map tile requests
-    that indicate the displayed area.</p>
-  <p>Official UK warning data is requested from our Cloudflare Worker at
-    <code>blooming-weather-warnings.longdenjonathan89.workers.dev/api/warnings</code>. The app makes
-    a GET request for the warnings feed without adding your selected coordinates to that request.
-    The feed displays Met Office warning information supplied through that service. The app code
-    does not contact the Met Office directly; how the Worker obtains and handles that feed is
-    governed by the service operator's arrangements.</p>
-
-  <h2>Advertising and consent</h2>
-  <p>On native devices, the app refreshes Google's User Messaging Platform (UMP) consent information
-    at startup. If Premium is already verified at startup, the app still refreshes consent information
-    so the Settings privacy-options status can be shown, but it does not initialise AdMob, show the
-    advertising consent form or request adverts. For users without verified Premium, if UMP reports
-    that consent is required and a form is available, the app presents the advertising consent form
-    and requests adverts only when UMP reports that ads can be requested. If Premium is purchased
-    during an existing session, AdMob may already have been initialised. After the Worker verifies
-    the purchase, the app hides the banner and suppresses further advertising display; it does not
-    unload an AdMob SDK that was already initialised. The web version does not use the native UMP or
-    AdMob flow. A consent form is not necessarily required or shown in every region or session.</p>
-  <p>The app includes the Google Mobile Ads SDK through the Capacitor AdMob plugin. Its resolved
-    Android Mobile Ads SDK dependency is version 25.4.0. Google's current
-    <a href="https://developers.google.com/admob/android/privacy/play-data-disclosure" target="_blank" rel="noopener">Android data disclosure for the Mobile Ads SDK</a>
-    describes the latest SDK as automatically collecting and sharing IP addresses, user product
-    interactions, diagnostic information, and device or account identifiers for advertising,
-    analytics, and fraud prevention. That is Google's SDK-level disclosure; the exact handling in
-    this app may vary with the bundled SDK version, configuration, region, consent and ad use. The
-    app code itself establishes the UMP consent checks above, but does not enumerate every datum
-    handled inside Google's SDKs. Google's current iOS guidance says its Mobile Ads SDK can collect
-    coarse location when the app has location permission, and that automatic coarse-location
-    collection is enabled by default starting with SDK 13.12.0. This app bundles iOS SDK 13.11.0
-    and does not set the later <code>coarseLocationCollectionEnabled</code> control; Google's
-    current documentation does not establish the exact coarse-location behavior of that bundled
-    version. The app's own ad request code does not add the selected place coordinates. See Google's
-    <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a>
-    for Google's broader privacy practices. Verified Premium users do not receive adverts from
-    the app.</p>
-  <p>In the native app, Settings includes a <strong>Privacy options</strong> control when UMP
-    reports that one is required, and hides it when UMP reports that it is not required. The
-    control opens Google's UMP privacy-options form. The web version does not use the native UMP
-    controls.</p>
-
-  <h2>Premium purchases and verification</h2>
-  <p>On Android, Premium is a one-time lifetime purchase offered at <strong>£4.79</strong> through Google Play
-    Billing. The app uses the product ID <code>blooming_weather_premium</code>. After Google Play
-    returns a completed purchase, the app sends a JSON POST to our Cloudflare Worker at
-    <code>https://blooming-weather-purchases.longdenjonathan89.workers.dev/verify</code>. The JSON
-    includes <code>productId</code> and the Google Play <code>purchaseToken</code>, plus available
-    transaction details (<code>platform</code>, <code>transactionId</code>, <code>orderId</code>,
-    <code>receipt</code> and <code>jwsRepresentation</code>). Empty/unavailable details are sent as
-    <code>null</code>. The Worker is responsible for checking the purchase with Google Play.</p>
-  <p>The app unlocks Premium only after the Worker returns a successful response that positively
-    marks the purchase as verified, valid or premium. Purchase tokens and the associated request
-    are therefore processed by the Worker and Google Play for verification; those services also
-    receive normal connection information such as IP address. On app startup and when you select
-    Restore Purchases, the app checks purchases available to the Google Play account on the device
-    and sends eligible Android purchases for verification, so a purchase can be restored on another
-    Android device using the purchasing Google Play account. This Google Play purchase verification
-    and restoration flow applies to Android. Google Play may also receive purchase and acknowledgement
-    requests from the app. The app does not unlock Premium from a local preference alone.</p>
 
   <h2>Other device storage and sharing</h2>
   <p>The app keeps its settings and cached information in local browser storage used by the app,
     and uses temporary device cache storage when preparing a share image. The share card contains
     the selected place name, weather and app name. When you choose Share, the app hands the card
     and/or text to your device's share sheet; the destination you choose then handles it under its
-    own privacy terms. The app does not include a separate analytics SDK. Google's Mobile Ads SDK
-    may process interaction and diagnostic information, including for analytics; the purposes and
-    data described vary by platform and SDK version, as set out in Google's disclosures above.</p>
+    own privacy terms. The app contains no analytics,
+    advertising, crash-reporting or payment software.</p>
 
   <h2>Deleting local data</h2>
   <p><strong>Settings → Erase everything</strong> clears the app's saved places, settings and cached
     forecasts from this device. Deleting the app or clearing its site data also removes local app
-    data. These actions do not themselves delete information already processed by Google, Open-Meteo,
-    OpenFreeMap, Google Play, or the Cloudflare services. Their retention and deletion practices are
-    governed by their own policies and service arrangements.</p>
+    data. Neither of these
+    deletes anything Open-Meteo has already processed, which its own policy covers. Your phone's own
+    backup service may keep a copy of app data if you have it switched on.</p>
+  <p>If you use the app in a browser, the page is served by GitHub Pages, which also receives normal
+    connection details such as your IP address.</p>
 
   <h2>Children, changes and contact</h2>
   <p>The app has no account system. It contains strong language when the swearing setting is on;
