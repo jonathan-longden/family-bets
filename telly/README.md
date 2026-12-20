@@ -4,6 +4,7 @@
 > library, start the Telly server and open the app *from it* —
 > `http://your-pc:8080/telly/`. [RUNNING.md](RUNNING.md) is three minutes
 > end to end.
+> On Windows, double-click **`Start Telly.bat`** to start the server.
 
 A single-file IPTV player with a cinematic, remote-friendly interface.
 Open `index.html` — there is no build step, no bundler and no framework;

@@ -229,22 +229,55 @@ export function epgNeedsSync(src, now = Date.now()) {
 /* ------------------------------------------------------------ the guide -- */
 
 /**
+ * The loose form of a guide id, for when the exact one does not match.
+ *
+ * Playlists and guides rarely agree to the letter. iptv-org's lists tag a
+ * channel "BBCOne.uk@SD" or "BBCOne.uk@HD" for the feed, while a guide calls
+ * it "BBCOne.uk" or "bbcone.uk". The part after an @ is the feed, not the
+ * channel, and case carries no meaning, so both are dropped here.
+ */
+export function looseTvgId(id) {
+  return String(id || '').trim().toLowerCase().replace(/@.*$/, '');
+}
+
+/**
+ * Map each playlist id to the id the stored guide uses for that channel: the
+ * id itself where it matches exactly, otherwise the guide id with the same
+ * loose form. Ids with no counterpart are left out.
+ */
+export function resolveTvgIds(tvgIds) {
+  const out = new Map();
+  const ids = [...new Set((tvgIds || []).filter(Boolean))];
+  if (!ids.length) return out;
+  const guideIds = openDb().prepare('SELECT DISTINCT tvg_id FROM epg_channels').all().map(r => r.tvg_id);
+  if (!guideIds.length) return out;
+  const exact = new Set(guideIds);
+  const loose = new Map();
+  for (const g of guideIds) {
+    const k = looseTvgId(g);
+    if (k && !loose.has(k)) loose.set(k, g);
+  }
+  for (const id of ids) {
+    if (exact.has(id)) out.set(id, id);
+    else if (loose.has(looseTvgId(id))) out.set(id, loose.get(looseTvgId(id)));
+  }
+  return out;
+}
+
+/**
  * How many of a user's channels the guide actually covers. The honest number
  * to show next to a guide source, because tvg-id matching is where guides
  * usually disappoint.
  */
 export function coverage(tvgIds) {
   if (!tvgIds.length) return { matched: 0, total: 0 };
-  const db = openDb();
-  const marks = new Array(tvgIds.length).fill('?').join(',');
-  const matched = db.prepare(`SELECT COUNT(DISTINCT tvg_id) n FROM epg_channels WHERE tvg_id IN (${marks})`)
-    .get(...tvgIds).n;
-  return { matched, total: tvgIds.length };
+  return { matched: resolveTvgIds(tvgIds).size, total: tvgIds.length };
 }
 
 /** Programmes for one channel in a window, oldest first. */
 export function programmesFor(tvgId, { from, to, limit = 60 } = {}) {
   if (!tvgId) return [];
+  tvgId = resolveTvgIds([tvgId]).get(tvgId) || tvgId;
   const start = from ? new Date(from).toISOString() : new Date(Date.now() - 3600e3).toISOString();
   const end = to ? new Date(to).toISOString() : new Date(Date.now() + 12 * 3600e3).toISOString();
   return openDb().prepare(`SELECT tvg_id, starts_at, ends_at, title, subtitle, description, category, icon
@@ -264,10 +297,15 @@ export function nowNext(tvgIds, at = new Date().toISOString()) {
       ORDER BY starts_at DESC LIMIT 1`);
   const next = db.prepare(`SELECT * FROM epg_programmes WHERE tvg_id = ? AND starts_at > ?
       ORDER BY starts_at LIMIT 1`);
+  /* Answered under the playlist's own id, which is what the app looks up,
+     while the programmes are read under the guide's. */
+  const resolved = resolveTvgIds(tvgIds);
   for (const id of tvgIds) {
     if (!id) continue;
-    const a = now.get(id, at, at);
-    const b = next.get(id, at);
+    const g = resolved.get(id);
+    if (!g) continue;
+    const a = now.get(g, at, at);
+    const b = next.get(g, at);
     if (a || b) out[id] = { now: a ? publicProgramme(a) : null, next: b ? publicProgramme(b) : null };
   }
   return out;
