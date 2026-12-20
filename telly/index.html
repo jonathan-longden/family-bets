@@ -1651,6 +1651,26 @@ body.scale-l{font-size:20px;--rowH:88px;--grpH:58px}
         </div>
       </div>
 
+      <!-- TV Guide: an XMLTV link the server downloads, keeps fresh on its own
+           and matches to every account's channels. -->
+      <div class="spanel" id="epgPanel" hidden>
+        <h3>TV Guide</h3>
+        <p class="hint">Paste the link to a TV guide (an XMLTV file, often ending
+          <b>.xml</b> or <b>.xml.gz</b>). The server downloads it now, refreshes it twice a
+          day on its own, and the TV Guide and Live TV show what is on.</p>
+        <div id="epgList"></div>
+        <div id="epgSuggest"></div>
+        <div class="segs" style="margin-top:12px">
+          <input id="epgUrlIn" class="in f" data-f type="url" placeholder="https://example.org/guide.xml.gz"
+                 autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:220px"
+                 aria-label="TV guide link">
+          <button class="btn f" data-f id="epgAdd"><svg class="ic"><use href="#i-plus"/></svg>Add guide</button>
+        </div>
+        <p class="hint" style="margin-top:10px;font-size:13px">Your provider usually gives you this link
+          alongside the playlist. A guide only fills in channels whose guide id matches; the line
+          under each guide says how many of yours it covers.</p>
+      </div>
+
       <div class="spanel" id="provPanel" hidden>
         <h3>Catalogue providers</h3>
         <p class="hint">Where the Movies and Series catalogue comes from. A service with no
@@ -4723,9 +4743,12 @@ function renderGuide(){
   }
   /* Signed in to a server with an XMLTV source, this is the real coverage:
      how many of this account's channels the guide actually matched. */
+  /* A server with no guide still answers with a coverage of 0 of N, so a
+     coverage figure alone does not mean a guide is loaded. */
   $('#epgState').textContent =
-    state.guideCoverage ? 'Guide loaded · ' + fmt(state.guideCoverage.matched) + ' of ' +
+    state.guideCoverage && state.guideCoverage.matched ? 'Guide loaded · ' + fmt(state.guideCoverage.matched) + ' of ' +
                           fmt(state.guideCoverage.total) + ' channels matched'
+    : isAdmin() ? 'No guide yet · add one in Settings → TV Guide'
     : state.epgUrl ? 'EPG source in playlist — not loaded'
     : 'No EPG source in this playlist';
   $('#guideSub').textContent = state.channels.length ? 'Line-up · ' + fmt(state.channels.length) + ' channels' : '';
@@ -4953,7 +4976,7 @@ $('#setSrvOut').onclick = () => {
    The role in the stored session only decides what is drawn. Every call
    below is an admin route, checked again at the server, so a browser that
    lies about its role gets a 403 rather than a media folder. */
-const admin = { folders: [], sources: [], builtin: [], job: null, unmatched: 0, loading: false,
+const admin = { folders: [], sources: [], builtin: [], job: null, unmatched: 0, loading: false, epg: [],
                 providers: [], catalogue: null, artwork: null, reviews: [],
                 /* The hidden-channel list, per source, only while it is open:
                    { [sourceId]: { state, total, items } }. */
@@ -5019,6 +5042,7 @@ function adminPanels(){
   $('#libPanel').hidden = !on;
   $('#iptvPanel').hidden = !on;
   $('#provPanel').hidden = !on;
+  $('#epgPanel').hidden = !on;
   if (!on) $('#dupPanel').hidden = true;
   return on;
 }
@@ -5080,7 +5104,7 @@ async function loadAdmin(){
   if (!isAdmin() || admin.loading) return;
   admin.loading = true;
   try {
-    const [roots, srcs, built, scan, un, provs, reviews, counts] = await Promise.all([
+    const [roots, srcs, built, scan, un, provs, reviews, counts, epgs] = await Promise.all([
       srvAuthed('/admin/media-roots'),
       srvAuthed('/admin/sources'),
       srvAuthed('/admin/sources/builtin'),
@@ -5089,7 +5113,8 @@ async function loadAdmin(){
       /* An older server has neither of these, so neither is required. */
       srvAuthed('/admin/providers').catch(() => null),
       srvAuthed('/admin/catalogue/reviews?limit=12').catch(() => ({ items: [] })),
-      srvAuthed('/catalogue/counts').catch(() => null)
+      srvAuthed('/catalogue/counts').catch(() => null),
+      srvAuthed('/admin/epg-sources').catch(() => null)
     ]);
     admin.folders = roots.roots || [];
     admin.sources = srcs.sources || [];
@@ -5102,7 +5127,8 @@ async function loadAdmin(){
     admin.posters = (provs && provs.posters) || null;
     admin.reviews = (reviews && reviews.items) || [];
     $('#provPanel').hidden = !admin.providers.length;
-    paintFolders(); paintScan(); paintSources(); paintProviders(); paintDuplicates();
+    admin.epg = (epgs && epgs.sources) || [];
+    paintFolders(); paintScan(); paintSources(); paintProviders(); paintDuplicates(); paintEpg();
   } catch(e){
     toast(String((e && e.message) || e));
   } finally {
@@ -5379,6 +5405,115 @@ function wirePeertubeAdd(){
   });
 }
 wirePeertubeAdd();
+
+/* ------------------------------------------------------------ TV guide -- */
+/* Guide links the server keeps. Adding one fetches it straight away, so the
+   panel can say at once whether it worked and how much of the line-up it
+   covers, rather than leaving that to the next scheduled refresh. */
+function paintEpg(){
+  const box = $('#epgList');
+  box.textContent = '';
+  const cov = state.guideCoverage;
+  if (!admin.epg.length){
+    const p = mk('p', 'lnone');
+    p.textContent = 'No guide yet. Paste a guide link below and the TV Guide fills in.';
+    box.appendChild(p);
+  }
+  admin.epg.forEach(g => {
+    const bits = [];
+    if (g.lastSyncedAt){
+      bits.push(plural(g.channelCount || 0, 'channel') + ' · ' + plural(g.programmeCount || 0, 'programme') +
+                ' · updated ' + ago(g.lastSyncedAt));
+    } else bits.push('not downloaded yet');
+    if (g.lastError) bits.push(pill('bad', 'problem') + ' ' + escapeHtml(g.lastError));
+    else if (!g.enabled) bits.push(pill('warn', 'off'));
+    box.appendChild(lrow(g.name || g.url, bits.join('<br>'), [
+      { label: 'Refresh', run: (b) => working(b, 'Downloading…', () => syncEpg(g)) },
+      { label: 'Remove', danger: true, run: (b) => working(b, 'Removing…', () => dropEpg(g)) }
+    ]));
+  });
+  if (admin.epg.length && cov){
+    const p = mk('p', 'hint');
+    p.style.marginTop = '8px';
+    p.textContent = cov.total
+      ? 'Covers ' + fmt(cov.matched) + ' of your ' + fmt(cov.total) + ' channels.'
+      : 'No channels on this account yet to match the guide to.';
+    box.appendChild(p);
+  }
+
+  /* A playlist often names its own guide. Offer it, once, rather than make
+     anybody copy it out of the file. */
+  const sug = $('#epgSuggest');
+  sug.textContent = '';
+  const have = new Set(admin.epg.map(g => g.url));
+  const named = [];
+  (admin.sources || []).forEach(src => { if (src.epgUrl) named.push({ url: src.epgUrl, from: src.name }); });
+  if (state.epgUrl) named.push({ url: state.epgUrl, from: 'this playlist' });
+  const seen = new Set();
+  named.forEach(n => {
+    String(n.url).split(',').map(u => u.trim()).filter(u => /^https?:\/\//i.test(u)).slice(0, 3).forEach(u => {
+      if (have.has(u) || seen.has(u)) return;
+      seen.add(u);
+      sug.appendChild(lrow('Guide named by ' + (n.from || 'a playlist'), escapeHtml(u), [
+        { label: 'Use this guide', run: (b) => working(b, 'Downloading…', () => addEpg(u, n.from)) }
+      ]));
+    });
+  });
+}
+
+/* After a guide changes, ask for what is on again so the screens catch up. */
+async function guideChanged(){
+  try { await srvGuide(); } catch(_){}
+  paintEpg();
+  if (state.screen === 'guide') renderGuide();
+}
+
+async function addEpg(url, name){
+  let made;
+  try {
+    const got = await srvAuthed('/admin/epg-sources', {
+      method:'POST', headers:{ 'content-type':'application/json' },
+      body: JSON.stringify({ url, name: name ? String(name).slice(0, 80) : undefined })
+    });
+    made = got.source;
+  } catch(e){ toast(String((e && e.message) || e)); return false; }
+  try {
+    const got = await srvAuthed('/admin/epg-sources/' + made.id + '/sync', { method:'POST' });
+    toast('Guide loaded · ' + fmt(got.programmes || 0) + ' programmes');
+  } catch(e){
+    toast('Saved, but it did not download: ' + String((e && e.message) || e));
+  }
+  await loadAdmin();
+  await guideChanged();
+  return true;
+}
+
+async function syncEpg(g){
+  try {
+    const got = await srvAuthed('/admin/epg-sources/' + g.id + '/sync', { method:'POST' });
+    toast('Guide updated · ' + fmt(got.programmes || 0) + ' programmes');
+  } catch(e){ toast(String((e && e.message) || e)); }
+  await loadAdmin();
+  await guideChanged();
+}
+
+async function dropEpg(g){
+  try {
+    await srvAuthed('/admin/epg-sources/' + g.id, { method:'DELETE' });
+  } catch(e){ toast(String((e && e.message) || e)); return; }
+  await loadAdmin();
+  await guideChanged();
+}
+
+$('#epgAdd').onclick = (ev) => working(ev.currentTarget, 'Downloading…', async () => {
+  const url = $('#epgUrlIn').value.trim();
+  if (!/^https?:\/\//i.test(url)){
+    toast('Paste the whole link, starting http:// or https://');
+    $('#epgUrlIn').focus();
+    return;
+  }
+  if (await addEpg(url)) $('#epgUrlIn').value = '';
+});
 
 /* --------------------------------------------------------- IPTV sources -- */
 function paintSources(){

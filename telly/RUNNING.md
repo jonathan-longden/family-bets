@@ -9,7 +9,35 @@ arrangement that needs no certificate, no CORS and no configuration.
                      └────────── serves the app ──────────────┘
                               http://192.168.1.50:8080/telly/
 
-## 1. Start the server
+## The easy way (Windows)
+
+Double-click **`Start Telly.bat`** in the `telly` folder. That is the whole
+of step 1:
+
+- If Node.js is missing it offers to install it (or opens the download page).
+  Then double-click `Start Telly` again.
+- The first time, it installs what the server needs and asks you to pick a
+  username and password. That account is the administrator.
+- It starts on port 8080 on your home network, prints the address for your
+  phone and TV, and opens the app in this PC's browser.
+- If Windows asks whether Node.js may use the network, tick **Private
+  networks** and press **Allow**.
+
+Keep the window open while you watch; closing it stops Telly. Then carry on
+from step 3 below. On macOS or Linux, `node bin/launch.js` in `telly/server`
+does the same after `npm install`.
+
+## TV guide
+
+**Settings → TV Guide**, paste a guide link (an XMLTV file, `.xml` or
+`.xml.gz`) and press **Add guide**. The server downloads it at once, refreshes
+it twice a day, and says how many of your channels it covers. If a playlist
+names its own guide, the panel offers it as **Use this guide**.
+
+Matching ignores capital letters and the feed tag a playlist adds after an
+`@`, so a channel listed as `BBCOne.uk@SD` finds the guide's `bbcone.uk`.
+
+## 1. Start the server (by hand)
 
 Node 20 or newer. In a terminal:
 
