@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ startup screen: app icon in the middle, "Wilbous Apps" along the bottom. -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/splash</item>
+        <item name="android:windowSplashScreenBackground">#0d1b3e</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/wilbous_branding</item>
+    </style>
+</resources>
