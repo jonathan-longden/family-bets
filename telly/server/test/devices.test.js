@@ -91,7 +91,8 @@ describe('removing a device', () => {
       method: 'DELETE', url: `/api/v1/me/devices/${sessions[1].device.id}`, headers: auth(sessions[0].accessToken)
     });
     const back = await signIn(2);
-    assert.equal(back.statusCode, 404);
+    assert.equal(back.statusCode, 403);
+    assert.equal(back.json().error.code, 'device_removed');
     assert.match(back.json().error.message, /removed/);
     assert.equal(registered(user.id), 1);
   });
@@ -103,7 +104,7 @@ describe('removing a device', () => {
     });
     assert.equal(res.statusCode, 200);
     assert.equal((await app.inject({ url: '/api/v1/me', headers: auth(sessions[2].accessToken) })).statusCode, 401);
-    assert.equal((await signIn(3)).statusCode, 404);
+    assert.equal((await signIn(3)).statusCode, 403);
     assert.equal((await signIn(4)).statusCode, 200);
   });
 
@@ -116,6 +117,51 @@ describe('removing a device', () => {
     assert.equal(res.statusCode, 404);
     assert.equal((await app.inject({ url: '/api/v1/me', headers: auth(theirs.sessions[0].accessToken) })).statusCode, 200);
     assert.equal(registered(theirs.user.id), 1);
+  });
+});
+
+describe('at the limit and signed out everywhere', () => {
+  const swap = (user, i, removeDevice) => app.inject({
+    method: 'POST', url: '/api/v1/auth/login',
+    payload: { username: user.username, password: PASSWORD, device: key(i), removeDevice }
+  });
+
+  test('the refusal lists the devices, but only to somebody with the password', async () => {
+    const { user, signIn } = await account(3);
+    const { detail } = (await signIn(4)).json().error;
+    assert.equal(detail.maxDevices, 3);
+    assert.deepEqual(detail.devices.map(d => d.name), ['Device 1', 'Device 2', 'Device 3']);
+    const guess = await login(app, user.username, 'wrong-password', key(4));
+    assert.equal(guess.statusCode, 401);
+    assert.doesNotMatch(guess.body, /Device 1/);
+  });
+
+  test('choosing one replaces it', async () => {
+    const { user, signIn, sessions } = await account(3);
+    const res = await swap(user, 4, sessions[1].device.id);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json().devices.map(d => [d.removed, d.current]),
+      [[false, false], [true, false], [false, false], [false, true]]);
+    assert.equal((await app.inject({ url: '/api/v1/me', headers: auth(sessions[1].accessToken) })).statusCode, 401);
+    assert.equal((await signIn(5)).statusCode, 409);
+  });
+
+  test('an account over its limit is brought down one at a time', async () => {
+    const { user, sessions } = await account(3);
+    openDb().prepare('UPDATE users SET max_devices = 2 WHERE id = ?').run(user.id);
+    const first = await swap(user, 4, sessions[0].device.id);
+    assert.equal(first.statusCode, 409);
+    assert.equal(first.json().error.detail.devices.length, 2, 'the first removal stood');
+    assert.equal((await swap(user, 4, sessions[1].device.id)).statusCode, 200);
+    assert.equal(registered(user.id), 2);
+  });
+
+  test('it cannot reach another account, and a known device removes nothing', async () => {
+    const mine = await account(3), theirs = await account(1);
+    assert.equal((await swap(mine.user, 4, theirs.sessions[0].device.id)).statusCode, 404);
+    assert.equal(registered(theirs.user.id), 1);
+    assert.equal((await swap(mine.user, 1, mine.sessions[1].device.id)).statusCode, 200);
+    assert.equal(registered(mine.user.id), 3);
   });
 });
 

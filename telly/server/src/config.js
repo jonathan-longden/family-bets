@@ -74,6 +74,22 @@ export const config = {
     allowLocal: env('NODE_ENV', 'development') !== 'production'
   },
 
+  /**
+   * Subscriptions through Stripe. Off until the first four are all set, and
+   * off with a live key until TELLY_STRIPE_LIVE says real money is meant.
+   */
+  stripe: {
+    secretKey: env('TELLY_STRIPE_KEY', ''),
+    webhookSecret: env('TELLY_STRIPE_WEBHOOK_SECRET', ''),
+    priceId: env('TELLY_STRIPE_PRICE', ''),
+    // Where Stripe sends a customer back to, such as https://telly.example.com
+    publicUrl: env('TELLY_PUBLIC_URL', '').replace(/\/+$/, ''),
+    live: bool('TELLY_STRIPE_LIVE', 'false'),
+    // How long a failed renewal keeps working while Stripe retries the card.
+    graceDays: int('TELLY_BILLING_GRACE_DAYS', 7),
+    apiBase: env('TELLY_STRIPE_API', 'https://api.stripe.com')
+  },
+
   /* The app's own files, served from this server so the browser and the API
      share an origin — see routes/app.js. Default: the directory above this
      one, which is where index.html lives in this repository. */

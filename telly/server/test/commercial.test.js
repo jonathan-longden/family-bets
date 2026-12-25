@@ -21,7 +21,7 @@ const snapshot = (db) => ({
 });
 
 /* A database as it stood before this migration, with somebody living in it:
-   an account on the old limit of two that has gathered three devices. */
+   an account on the old limit of two that has gathered four devices. */
 before(async () => {
   const old = new Database(process.env.TELLY_DB);
   old.pragma('foreign_keys = ON');
@@ -33,12 +33,15 @@ before(async () => {
   const pw = await hashPassword('old-password');
   old.prepare(`INSERT INTO users (username, password_hash, password_salt, max_devices, created_at, updated_at)
     VALUES ('veteran', ?, ?, 2, ?, ?)`).run(pw.hash, pw.salt, AT, AT);
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i <= 4; i++) {
     old.prepare('INSERT INTO devices (user_id, device_key, name, created_at) VALUES (1, ?, ?, ?)')
       .run(`old-device-${i}`, `Old ${i}`, AT);
     old.prepare(`INSERT INTO sessions (user_id, device_id, access_hash, refresh_hash, access_expires_at, refresh_expires_at, created_at)
       VALUES (1, ?, ?, ?, ?, ?, ?)`).run(i, `a${i}`, `r${i}`, AT, AT, AT);
   }
+  for (const [name, max] of [['single', 1], ['generous', 8]])
+    old.prepare(`INSERT INTO users (username, password_hash, password_salt, max_devices, created_at, updated_at)
+      VALUES (?, 'x', 'x', ?, ?, ?)`).run(name, max, AT, AT);
   before009 = snapshot(old);
   old.close();
   app = await buildServer({ logger: false });
@@ -46,10 +49,12 @@ before(async () => {
 after(async () => { await app.close(); closeDb(); box.cleanup(); });
 
 describe('upgrading an existing installation', () => {
-  test('the migration is applied once and leaves accounts, devices and sessions alone', () => {
+  test('it is applied once, and changes nothing but the old limit of two devices', () => {
     const count = () => openDb().prepare('SELECT COUNT(*) AS n FROM schema_migrations WHERE name = ?').get(NEW).n;
     assert.equal(count(), 1);
-    assert.deepEqual(snapshot(openDb()), before009);
+    const now = snapshot(openDb());
+    assert.deepEqual(now.users.map(u => u.max_devices), [3, 3, 8], 'raised to three, never lowered');
+    assert.deepEqual({ ...now, users: now.users.map((u, i) => ({ ...u, max_devices: before009.users[i].max_devices })) }, before009);
     closeDb();
     openDb();                              // a restart
     assert.equal(count(), 1);
@@ -57,7 +62,7 @@ describe('upgrading an existing installation', () => {
   });
 
   test('devices already over the limit keep working, and a new one is refused', async () => {
-    for (let i = 1; i <= 3; i++)
+    for (let i = 1; i <= 4; i++)
       assert.equal((await login(app, 'veteran', 'old-password', { key: `old-device-${i}` })).statusCode, 200);
     const extra = await login(app, 'veteran', 'old-password', { key: 'brand-new-device' });
     assert.equal(extra.json().error.code, 'device_limit');

@@ -83,7 +83,7 @@ The unit tests need nothing but a JDK:
 
 Every failure has a name and a sentence rather than a status code: no server
 at that address, something else answering there, a timeout, wrong password, a
-disabled or expired account, the device limit reached, a lapsed session, too
+disabled or expired account, the device limit reached (with the list, so one can be swapped), a lapsed session, too
 many attempts. A session that has expired while the television slept is
 refreshed once, quietly; only a refusal of that refresh becomes a login
 screen.

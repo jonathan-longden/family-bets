@@ -102,6 +102,7 @@ async function streamByCatalogueId(app, request, reply, kind) {
     /* No ticket: then a token, verified the ordinary way. */
     await app.authenticate(request, reply);
     if (reply.sent) return reply;
+    await app.mayWatch(request);
   }
 
   if (source.credentialed) {

@@ -11,6 +11,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import uk.telly.core.api.DeviceAllowance
 
 /**
  * Signing in. Two fields, one action, and enough room that it reads from a
@@ -23,7 +24,12 @@ fun LoginScreen(
     initialUsername: String,
     busy: Boolean,
     error: String?,
-    onSignIn: (String, String) -> Unit,
+    /** The account is full: these are on it, and one can make way. */
+    full: DeviceAllowance?,
+    /** This install was taken off the account, and can be added back. */
+    removed: Boolean,
+    onSignIn: (username: String, password: String, removeDevice: Long?) -> Unit,
+    onAddBack: (username: String, password: String) -> Unit,
     onChangeServer: () -> Unit
 ) {
     var username by remember { mutableStateOf(initialUsername) }
@@ -65,7 +71,18 @@ fun LoginScreen(
                     imeAction = ImeAction.Done
                 )
 
-                if (error != null) {
+                if (full != null) {
+                    Spacer(Modifier.height(24.dp))
+                    Title("All ${full.maxDevices} devices are in use", 22)
+                    Spacer(Modifier.height(8.dp))
+                    Body(
+                        if (full.devices.size > full.maxDevices)
+                            "This account has ${full.devices.size} devices registered. Remove them one at a time until this one fits."
+                        else "Choose one to remove, and this device takes its place. The one you remove is signed out."
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    DeviceRows(full.devices, busy) { onSignIn(username.trim(), password, it.id) }
+                } else if (error != null) {
                     Spacer(Modifier.height(24.dp))
                     Notice(error)
                 }
@@ -77,7 +94,12 @@ fun LoginScreen(
                         primary = true,
                         busy = busy,
                         enabled = username.isNotBlank() && password.isNotBlank(),
-                        onClick = { onSignIn(username.trim(), password) }
+                        onClick = { onSignIn(username.trim(), password, null) }
+                    )
+                    if (removed) TvButton(
+                        label = "Add this device again",
+                        enabled = !busy && username.isNotBlank() && password.isNotBlank(),
+                        onClick = { onAddBack(username.trim(), password) }
                     )
                     TvButton(label = "Change server", onClick = onChangeServer)
                 }

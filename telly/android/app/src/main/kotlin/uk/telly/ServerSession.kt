@@ -22,9 +22,9 @@ class ServerSession(private val store: ServerStore) {
     /** Is anything there, and is it ours? Used by the connect screen. */
     fun test(endpoint: String): Health = api(endpoint).health()
 
-    fun signIn(endpoint: String, username: String, password: String): Environment {
+    fun signIn(endpoint: String, username: String, password: String, removeDevice: Long? = null): Environment {
         store.endpoint = endpoint
-        val result = api().login(username, password, store.device())
+        val result = api().login(username, password, store.device(), removeDevice)
         store.username = username
         environment = result.environment
         return result.environment
@@ -50,6 +50,9 @@ class ServerSession(private val store: ServerStore) {
         api().channels(kind = kind, group = group, search = search, limit = 2000).items.toChannels()
 
     fun categories(kind: String = "live"): List<Category> = api().categories(kind)
+
+    fun devices(): DeviceAllowance = api().devices()
+    fun removeDevice(id: Long) = api().removeDevice(id)
 
     fun favourites(): List<Channel> = api().favourites().toChannels()
     fun addFavourite(id: Long) = api().addFavourite(id)
@@ -83,6 +86,10 @@ fun ApiException.friendly(): String = when (failure) {
         "This account has expired. Ask whoever runs the server."
     ApiFailure.DEVICE_LIMIT ->
         message   // the server names the number, so use its words
+    ApiFailure.DEVICE_REMOVED ->
+        "This device was removed from the account."
+    ApiFailure.SUBSCRIPTION_REQUIRED ->
+        message
     ApiFailure.SESSION_EXPIRED ->
         "You have been signed out. Please sign in again."
     ApiFailure.FORBIDDEN ->

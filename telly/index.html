@@ -1718,6 +1718,21 @@ body.scale-l{font-size:20px;--rowH:88px;--grpH:58px}
         <button class="btn f" data-f id="srvChange"><svg class="ic"><use href="#i-link"/></svg>Change server address</button>
         <button class="btn f danger" data-f id="setSrvOut" hidden><svg class="ic"><use href="#i-close"/></svg>Sign out of this account</button>
       </div>
+      <div class="spanel" id="subPanel" hidden>
+        <h3>Subscription</h3>
+        <div class="kv"><span>Status</span><b id="subState">—</b></div>
+        <div class="kv" id="subWhenRow" hidden><span id="subWhenLabel"></span><b id="subWhen"></b></div>
+        <p class="hint" id="subTerms"></p>
+        <button class="btn gold f" data-f id="subStart" hidden></button>
+        <button class="btn f" data-f id="subManage" hidden>Manage or cancel</button>
+      </div>
+
+      <div class="spanel" id="devPanel" hidden>
+        <h3>Your devices</h3>
+        <p class="hint" id="devHint"></p>
+        <div id="devList"></div>
+      </div>
+
       <div class="spanel">
         <h3>Stored on this device</h3>
         <p class="hint" id="setStoredHint">Favourites, the last playlist and the last channel are kept in this
@@ -1837,6 +1852,11 @@ body.scale-l{font-size:20px;--rowH:88px;--grpH:58px}
           server — playback goes through a short-lived signed link it cuts for one channel at a time. The
           server is <b>telly/server</b> in this repository; run it on a PC or a VPS and point this at it.</p>
         <p class="hint" id="srvNow" hidden></p>
+        <div class="spanel" id="srvLimit" hidden>
+          <h3 id="srvLimitTitle"></h3>
+          <p class="hint" id="srvLimitHint"></p>
+          <div id="srvLimitList"></div>
+        </div>
       </div>
 
       <div class="fgrid pane" data-pane="free" hidden>
@@ -2500,7 +2520,7 @@ async function srvRefresh(){
   srvSave(Object.assign({}, st, { access: got.accessToken, refresh: got.refreshToken }));
 }
 
-async function srvLogin(host, username, password){
+async function srvLogin(host, username, password, removeDevice){
   host = normHost(host);
   if (!host) throw new Error('Enter the address of your Telly server.');
   if (!username || !password) throw new Error('Enter your username and password.');
@@ -2508,7 +2528,8 @@ async function srvLogin(host, username, password){
     method:'POST', headers:{ 'content-type':'application/json' },
     body: JSON.stringify({
       username, password,
-      device: { key: deviceKey(), name: deviceName(), platform: 'web', appVersion: '1' }
+      device: { key: deviceKey(), name: deviceName(), platform: 'web', appVersion: '1' },
+      removeDevice
     })
   });
   srvSave({
@@ -4850,6 +4871,9 @@ function refreshSettings(){
   const ui = store.get(K.ui, {});
   $$('[data-scale]').forEach(b => b.classList.toggle('on', (ui.scale || 'm') === b.dataset.scale));
 
+  loadDevices();
+  loadBilling();
+
   /* Is the server reachable, and what does it hold? Quietly, so opening
      Settings does not flash "Checking…" every time. */
   clearTimeout(connTimer);
@@ -5035,6 +5059,110 @@ async function working(btn, label, fn){
   btn.textContent = label;
   try { return await fn(); }
   finally { btn.disabled = false; btn.textContent = was; }
+}
+
+/* A button that cannot be taken back is pressed twice: the first press asks. */
+function twice(btn, fn){
+  if (btn.dataset.sure){ clearTimeout(Number(btn.dataset.sure)); delete btn.dataset.sure; return fn(); }
+  const was = btn.textContent;
+  btn.textContent = 'Press again';
+  btn.dataset.sure = String(setTimeout(() => { delete btn.dataset.sure; btn.textContent = was; }, 4000));
+}
+
+/* ------------------------------------------------- the account's devices -- */
+function devRow(d, remove){
+  const sub = d.current ? 'This device'
+    : (d.active ? 'Signed in' : 'Signed out') + ' · last used ' + ago(d.lastSeenAt);
+  return lrow(d.name, sub, d.current ? [] : [{ label: 'Remove', danger: true, run: (b) => twice(b, () => remove(b)) }]);
+}
+
+async function loadDevices(){
+  $('#devPanel').hidden = !srvState();
+  if (!srvState()) return;
+  try {
+    const got = await srvAuthed('/me/devices');
+    const devices = got.devices.filter(d => !d.removed);
+    $('#devHint').textContent = fmt(devices.length) + ' of ' + fmt(got.maxDevices) + ' in use. Signing out keeps ' +
+      'a device\'s place. Removing it signs it out and frees the place for another.';
+    const box = $('#devList');
+    box.textContent = '';
+    devices.forEach(d => box.appendChild(devRow(d, (b) => working(b, 'Removing…', async () => {
+      try {
+        await srvAuthed('/me/devices/' + d.id, { method:'DELETE' });
+        toast(d.name + ' removed');
+      } catch(e){ toast(String((e && e.message) || e)); }
+      await loadDevices();
+    }))));
+  } catch(e){ $('#devHint').textContent = 'Could not load the devices. ' + String((e && e.message) || e); }
+}
+
+/* --------------------------------------------------------- subscription -- */
+const longDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' });
+
+async function loadBilling(){
+  const panel = $('#subPanel');
+  if (!srvState()){ panel.hidden = true; return; }
+  let b;
+  try { b = await srvAuthed('/billing'); } catch(e){ panel.hidden = true; return; }
+  const sub = b.subscription;
+  /* Nothing to say to an administrator, or on a server that does not charge. */
+  panel.hidden = isAdmin() || !(sub || b.available);
+  if (panel.hidden) return;
+
+  const price = new Intl.NumberFormat('en-GB', { style:'currency', currency: b.plan.currency }).format(b.plan.amount / 100);
+  const live = !!(sub && sub.live);
+  $('#subState').textContent = !sub ? 'Not subscribed'
+    : sub.cancelling && live ? 'Cancelled, still running'
+    : ({ trialing:'Free trial', active:'Active', past_due:'Payment failed', unpaid:'Payment failed', paused:'Paused' })[sub.status] || 'Ended';
+
+  const when = live && (sub.cancelling ? ['Ends', sub.periodEndsAt]
+    : sub.status === 'trialing' ? ['First payment', sub.trialEndsAt]
+    : sub.status === 'active' ? ['Renews', sub.periodEndsAt] : null);
+  $('#subWhenRow').hidden = !(when && when[1]);
+  if (when && when[1]){
+    $('#subWhenLabel').textContent = when[0];
+    $('#subWhen').textContent = longDate(when[1]) + (sub.cancelling ? '' : ' · ' + price);
+  }
+
+  const start = !live && b.available;
+  const first = longDate(Date.now() + b.plan.trialDays * 864e5);
+  $('#subTerms').textContent = start
+    ? (b.plan.trialDays
+        ? 'Free for ' + b.plan.trialDays + ' days, then ' + price + ' a year. Your card is needed now. Start today and ' +
+          price + ' is taken on ' + first + ', then every year until you cancel. Cancel before ' + first + ' and you pay nothing.'
+        : price + ' a year, taken today and then every year until you cancel.') +
+      ' You can cancel here at any time. Telly is a player: it comes with no channels or films, and you add your own.'
+    : sub && (sub.status === 'past_due' || sub.status === 'unpaid')
+      ? 'The last payment did not go through. Update your card to keep watching.'
+    : sub && sub.cancelling ? 'You will not be charged again. You can change your mind before it ends.'
+    : live ? 'It renews on its own until you cancel.' : 'Subscriptions are not switched on at the moment.';
+  $('#subStart').hidden = !start;
+  $('#subStart').textContent = b.plan.trialDays ? 'Agree and start free trial' : 'Agree and subscribe';
+  $('#subManage').hidden = !(live && b.available);
+}
+
+const toStripe = (path, body) => async () => {
+  try {
+    const got = await srvAuthed('/billing/' + path, { method:'POST',
+      headers: body && { 'content-type':'application/json' }, body: body && JSON.stringify(body) });
+    location.href = got.url;
+  } catch(e){ toast(String((e && e.message) || e)); await loadBilling(); }
+};
+$('#subStart').onclick = (ev) => working(ev.currentTarget, 'Opening Stripe…', toStripe('checkout', { accept: true }));
+$('#subManage').onclick = (ev) => working(ev.currentTarget, 'Opening Stripe…', toStripe('portal'));
+
+/* Back from Stripe. The address only says where they came from; whether they
+   have paid is something the server hears from Stripe, a moment later. */
+function backFromStripe(){
+  const how = new URLSearchParams(location.search).get('billing');
+  if (!how) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  go('settings');
+  setTimeout(() => $('#subPanel').scrollIntoView({ block:'center' }), 600);
+  if (how === 'done'){
+    toast('Thank you. Waiting for Stripe to confirm…');
+    [2000, 5000, 10000].forEach(ms => setTimeout(loadBilling, ms));
+  }
 }
 
 function adminPanels(){
@@ -6628,7 +6756,9 @@ $('#loadBtn').onclick = async () => {
     } else if (tab === 'srv'){
       const host = $('#srvHost').value, user = $('#srvUser').value.trim(), pass = $('#srvPass').value;
       setMsg('Signing in…', 'work');
-      await srvLogin(host, user, pass);
+      const swap = srvSwap; srvSwap = undefined;
+      $('#srvLimit').hidden = true;
+      await srvLogin(host, user, pass, swap);
       $('#srvPass').value = '';          // it was sent once; it is not kept
       const items = await srvLoad((m) => setMsg(m, 'work'));
       const lib = await srvLibrary((m) => setMsg(m, 'work'));
@@ -6669,11 +6799,46 @@ $('#loadBtn').onclick = async () => {
       adopt(got.items, { type:'xtream', host:normHost(host), user, pass }, 'Xtream', null, got.shows);
     }
   } catch(e){
+    if (tab === 'srv' && srvRefused(e)) return;
     setMsg(String((e && e.message) || e), 'err');
   } finally {
     btn.disabled = false;
   }
 };
+
+/* Refusals to do with devices come with a way out, offered under the sign-in
+   form: choose one to remove, or add this one back. The password is still in
+   its box, because it is only cleared once signing in has worked. */
+let srvSwap;                             // the device to remove, for the next attempt
+function srvRefused(e){
+  const d = (e && e.detail) || {};
+  const list = $('#srvLimitList');
+  if (e && e.code === 'device_limit' && Array.isArray(d.devices)){
+    setMsg('', '');
+    $('#srvLimitTitle').textContent = 'All ' + d.maxDevices + ' devices are in use';
+    $('#srvLimitHint').textContent = d.devices.length > d.maxDevices
+      ? 'This account has ' + d.devices.length + ' devices registered. Remove them one at a time until this one fits.'
+      : 'Choose one to remove, and this device takes its place. The one you remove is signed out.';
+    list.textContent = '';
+    d.devices.forEach(x => list.appendChild(devRow(x, () => { srvSwap = x.id; $('#loadBtn').click(); })));
+  } else if (e && e.code === 'device_removed'){
+    setMsg('', '');
+    $('#srvLimitTitle').textContent = 'This device was removed';
+    $('#srvLimitHint').textContent = 'Somebody removed this device from the account. Adding it back uses one of the account\'s places.';
+    list.textContent = '';
+    const b = mk('button', 'btn f');
+    b.setAttribute('data-f', '');
+    b.textContent = 'Add this device again';
+    /* A new key makes it a new device, which is what the server requires. */
+    b.onclick = () => { store.del(K.dev); $('#loadBtn').click(); };
+    list.appendChild(b);
+  } else return false;
+  $('#srvLimit').hidden = false;
+  $('#srvLimit').scrollIntoView({ block:'nearest' });
+  const first = $('#srvLimitList button');
+  if (first) first.focus();
+  return true;
+}
 
 /* ================================================================
    REMOTE / KEYBOARD NAVIGATION — spatial focus for 10-foot use
@@ -6941,7 +7106,8 @@ refreshSettings();
 updateNow();
 go('home', { keepFocus:true });
 document.addEventListener('hlsready', refreshSettings, { once:true });
-restore(false);
+/* After the reload, which may itself choose a screen. */
+restore(false).finally(backFromStripe);
 
 })();
 </script>

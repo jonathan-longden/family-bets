@@ -89,7 +89,8 @@ class TellyApi(
                 )
 
             val api = ApiException.fromCode(
-                error.optString("code"), error.optString("message"), error.optString("detail").ifEmpty { null }
+                error.optString("code"), error.optString("message"), error.optString("detail").ifEmpty { null },
+                error.optJSONObject("detail")?.takeIf { d -> d.has("devices") }?.let(::allowance)
             )
 
             // One silent retry after refreshing, so a session that lapsed while
@@ -132,7 +133,8 @@ class TellyApi(
 
     // ------------------------------------------------------------------ auth
 
-    fun login(username: String, password: String, device: DeviceIdentity): LoginResult {
+    /** [removeDevice] gives up another device's place, for an account that is full. */
+    fun login(username: String, password: String, device: DeviceIdentity, removeDevice: Long? = null): LoginResult {
         val body = JSONObject()
             .put("username", username)
             .put("password", password)
@@ -141,6 +143,7 @@ class TellyApi(
                 .put("name", device.name)
                 .put("platform", device.platform)
                 .put("appVersion", device.appVersion))
+        if (removeDevice != null) body.put("removeDevice", removeDevice)
         val o = post(url("auth", "login"), body, authenticated = false)
         val result = LoginResult(tokens(o), environment(o))
         session.save(result.tokens)
@@ -197,7 +200,7 @@ class TellyApi(
     fun removeFavourite(channelId: Long) { delete(url("me", "favourites", channelId.toString())) }
     fun recent(): List<ServerChannel> = channelList(get(url("me", "recent")).optJSONArray("channels"))
 
-    fun devices(): List<DeviceSummary> = deviceList(get(url("me", "devices")).optJSONArray("devices"))
+    fun devices(): DeviceAllowance = allowance(get(url("me", "devices")))
     fun removeDevice(id: Long) { delete(url("me", "devices", id.toString())) }
 
     /**
@@ -263,12 +266,17 @@ class TellyApi(
         }
     }
 
+    private fun allowance(o: JSONObject) = DeviceAllowance(
+        o.optInt("maxDevices"), deviceList(o.optJSONArray("devices")).filterNot { it.removed }
+    )
+
     private fun deviceList(arr: JSONArray?): List<DeviceSummary> {
         val a = arr ?: return emptyList()
         return (0 until a.length()).map {
             val d = a.getJSONObject(it)
             DeviceSummary(d.optLong("id"), d.optString("name"), d.optString("platform"),
-                d.optString("lastSeenAt").ifEmpty { null }, d.optBoolean("active", true))
+                d.optString("lastSeenAt").ifEmpty { null }, d.optBoolean("active", true),
+                d.optBoolean("removed"), d.optBoolean("current"))
         }
     }
 }

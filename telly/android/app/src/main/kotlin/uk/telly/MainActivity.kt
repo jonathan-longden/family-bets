@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -49,9 +50,12 @@ import uk.telly.core.Channel
 import uk.telly.core.M3u
 import uk.telly.core.Streams
 import uk.telly.core.api.ApiException
+import uk.telly.core.api.ApiFailure
+import uk.telly.core.api.DeviceAllowance
 import uk.telly.core.api.Environment
 import uk.telly.core.api.Health
 import uk.telly.ui.ConnectScreen
+import uk.telly.ui.DevicesScreen
 import uk.telly.ui.LoginScreen
 
 private val Ink = Color(0xFF06070A)
@@ -70,7 +74,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { CONNECT, LOGIN, SOURCES, CHANNELS }
+private enum class Screen { CONNECT, LOGIN, SOURCES, CHANNELS, DEVICES }
 
 @Composable
 private fun Telly() {
@@ -92,6 +96,9 @@ private fun Telly() {
     var serverMode by remember { mutableStateOf(false) }
     var environment by remember { mutableStateOf<Environment?>(null) }
     var health by remember { mutableStateOf<Health?>(null) }
+    var devices by remember { mutableStateOf<DeviceAllowance?>(null) }
+    var full by remember { mutableStateOf<DeviceAllowance?>(null) }
+    var removed by remember { mutableStateOf(false) }
 
     fun adopt(list: List<Channel>, source: Source, cache: String?) {
         channels = list
@@ -106,6 +113,8 @@ private fun Telly() {
     fun onApiFailure(e: Exception) {
         if (e is ApiException) {
             message = e.friendly()
+            full = e.allowance
+            removed = e.failure == ApiFailure.DEVICE_REMOVED
             if (e.needsSignIn) { environment = null; screen = Screen.LOGIN }
         } else {
             message = e.message ?: "That did not work."
@@ -116,10 +125,36 @@ private fun Telly() {
     fun load(what: String, work: suspend () -> Unit) {
         busy = what
         message = null
+        full = null
+        removed = false
         scope.launch {
             try { withContext(Dispatchers.IO) { work() } }
             catch (e: Exception) { onApiFailure(e) }
             finally { busy = null }
+        }
+    }
+
+    /** One attempt. [removeDevice] is the one chosen to make way, if any. */
+    fun signIn(username: String, password: String, removeDevice: Long? = null) {
+        load("Signing in…") {
+            val env = server.signIn(serverStore.endpoint.orEmpty(), username, password, removeDevice)
+            val list = server.channels()
+            val favs = server.favourites()
+            withContext(Dispatchers.Main) {
+                environment = env
+                channels = list
+                favourites = favs.mapNotNull { it.serverId?.let { id -> "srv:" + id } }.toSet()
+                serverMode = true
+                screen = Screen.CHANNELS
+            }
+        }
+    }
+
+    fun loadDevices(remove: Long? = null) {
+        load("Loading your devices…") {
+            if (remove != null) server.removeDevice(remove)
+            val got = server.devices()
+            withContext(Dispatchers.Main) { devices = got }
         }
     }
 
@@ -184,6 +219,8 @@ private fun Telly() {
         }
     }
 
+    BackHandler(enabled = screen == Screen.DEVICES) { message = null; screen = Screen.CHANNELS }
+
     Surface(color = Ink, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(
@@ -197,6 +234,9 @@ private fun Telly() {
                         }
                     } else screen = Screen.SOURCES
                 },
+                onDevices = if (serverMode && screen == Screen.CHANNELS) {
+                    { devices = null; screen = Screen.DEVICES; loadDevices() }
+                } else null,
                 showSources = screen == Screen.CHANNELS,
                 label = if (serverMode) "Sign out" else "Playlist",
                 subtitle = environment?.account?.displayName
@@ -230,21 +270,19 @@ private fun Telly() {
                         initialUsername = serverStore.username ?: "",
                         busy = busy != null,
                         error = message,
-                        onSignIn = { username, password ->
-                            load("Signing in…") {
-                                val env = server.signIn(serverStore.endpoint.orEmpty(), username, password)
-                                val list = server.channels()
-                                val favs = server.favourites()
-                                withContext(Dispatchers.Main) {
-                                    environment = env
-                                    channels = list
-                                    favourites = favs.mapNotNull { it.serverId?.let { id -> "srv:" + id } }.toSet()
-                                    serverMode = true
-                                    screen = Screen.CHANNELS
-                                }
-                            }
-                        },
+                        full = full,
+                        removed = removed,
+                        onSignIn = { username, password, removeDevice -> signIn(username, password, removeDevice) },
+                        onAddBack = { username, password -> serverStore.renewDevice(); signIn(username, password) },
                         onChangeServer = { health = null; message = null; screen = Screen.CONNECT }
+                    )
+
+                    Screen.DEVICES -> DevicesScreen(
+                        allowance = devices,
+                        busy = busy != null,
+                        error = message,
+                        onRemove = { d -> loadDevices(remove = d.id) },
+                        onBack = { message = null; screen = Screen.CHANNELS }
                     )
 
                     Screen.SOURCES -> SourcesScreen(
@@ -331,6 +369,7 @@ private fun Telly() {
 @Composable
 private fun TopBar(
     onSources: () -> Unit,
+    onDevices: (() -> Unit)? = null,
     showSources: Boolean,
     label: String = "Playlist",
     subtitle: String? = null
@@ -356,6 +395,7 @@ private fun TopBar(
             Text(subtitle, color = Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.weight(1f))
+        if (onDevices != null) TextButton(onClick = onDevices) { Text("Devices", color = Gold) }
         if (showSources) {
             TextButton(onClick = onSources) { Text(label, color = Gold) }
         }

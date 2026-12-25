@@ -29,7 +29,16 @@ data class Sections(private val map: Map<String, Boolean>) {
 
 data class PlaylistSummary(val id: Long, val name: String, val kind: String, val channelCount: Int, val lastSyncedAt: String?)
 
-data class DeviceSummary(val id: Long, val name: String, val platform: String, val lastSeenAt: String?, val active: Boolean)
+data class DeviceSummary(
+    val id: Long, val name: String, val platform: String, val lastSeenAt: String?, val active: Boolean,
+    /** Taken off the account: still on record, no longer using a place. */
+    val removed: Boolean = false,
+    /** The one this app is running on. */
+    val current: Boolean = false
+)
+
+/** The devices using a place on the account, and how many places there are. */
+data class DeviceAllowance(val maxDevices: Int, val devices: List<DeviceSummary>)
 
 /** Everything the app needs to draw itself after signing in. */
 data class Environment(

@@ -116,7 +116,8 @@ revoke, and nothing else:
   through; the others have it next time they load.
 - **Devices are named and countable.** An account has three registered
   devices by default. Signing out does not free a place; removing a device
-  does, and whoever runs the server can do that.
+  does, from Settings on any of them, or while signing in when all three are
+  taken.
 
 Settings says which account is signed in, on which server, which playlists
 it carries, and offers the way out. Signing out drops the tokens and the

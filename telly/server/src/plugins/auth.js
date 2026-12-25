@@ -1,5 +1,6 @@
 import { findByAccess, isUsable } from '../services/sessions.js';
 import { getUser, assertUsable, publicUser } from '../services/users.js';
+import { assertMayWatch } from '../services/billing.js';
 import { touch } from '../services/devices.js';
 import { ApiError, forbidden, sessionExpired } from '../lib/errors.js';
 
@@ -28,6 +29,10 @@ export default async function authPlugin(app) {
     request.auth = { session, user, deviceId: session.device_id };
   });
 
+  /* Playing, as opposed to signing in: somebody whose subscription has ended
+     still has to reach the screen where they can renew it. */
+  app.decorate('mayWatch', async (request) => assertMayWatch(request.auth.user));
+
   app.decorate('requireAdmin', async (request) => {
     if (!request.auth || request.auth.user.role !== 'admin')
       throw forbidden('That is an administrator action.');
@@ -37,6 +42,7 @@ export default async function authPlugin(app) {
 
   // One error shape for everything, and never a stack trace on a television.
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ApiError && error.cause) request.log.error({ cause: error.cause }, error.message);
     if (error instanceof ApiError) return reply.status(error.status).send(error.toJSON());
     if (error.validation) {
       return reply.status(400).send({

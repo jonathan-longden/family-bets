@@ -22,7 +22,7 @@ const MEDIA_KINDS = ['movie', 'episode', 'recording'];
  * channel, so a copied URL is worth very little for very long.
  */
 export default async function streamRoutes(app) {
-  app.post('/stream/:channelId/ticket', { preHandler: [app.authenticate] }, async (request) => {
+  app.post('/stream/:channelId/ticket', { preHandler: [app.authenticate, app.mayWatch] }, async (request) => {
     const channelId = Number(request.params.channelId);
     const channel = entitledChannel(request.auth.user.id, channelId);
     markWatched(request.auth.user.id, channelId);
@@ -44,7 +44,7 @@ export default async function streamRoutes(app) {
    * and a ticket and never sees a path: /stream/media/movie/12, not
    * C:\Media\Movies\Arrival (2016)\Arrival.mkv.
    */
-  app.post('/stream/media/:kind/:id/ticket', { preHandler: [app.authenticate] }, async (request) => {
+  app.post('/stream/media/:kind/:id/ticket', { preHandler: [app.authenticate, app.mayWatch] }, async (request) => {
     const kind = String(request.params.kind);
     if (!MEDIA_KINDS.includes(kind)) throw badRequest('That is not a kind of media.');
     const id = Number(request.params.id);
@@ -88,7 +88,7 @@ export default async function streamRoutes(app) {
    *             never start.
    */
   app.post('/stream/catalogue/:kind/:id/ticket', {
-    preHandler: [app.authenticate],
+    preHandler: [app.authenticate, app.mayWatch],
     schema: {
       querystring: {
         type: 'object',
@@ -249,6 +249,7 @@ export default async function streamRoutes(app) {
          subscription is not something to hand to whoever asks. */
       await app.authenticate(request, reply);
       if (reply.sent) return reply;
+      await app.mayWatch(request);
     }
 
     if (chosen.local) {

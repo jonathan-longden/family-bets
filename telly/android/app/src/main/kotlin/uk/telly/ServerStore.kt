@@ -76,6 +76,9 @@ class ServerStore(context: Context) : SessionStore {
         return DeviceIdentity(key = key, name = name, platform = platform(), appVersion = "1.0")
     }
 
+    /** A new identity, for an install that was removed and is being added back. */
+    fun renewDevice() = prefs.edit().remove("deviceKey").apply()
+
     fun setDeviceName(name: String) = prefs.edit().putString("deviceName", name).apply()
 
     private fun defaultDeviceName(): String {

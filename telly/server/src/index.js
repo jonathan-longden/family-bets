@@ -13,6 +13,8 @@ import libraryRoutes from './routes/library.js';
 import streamRoutes from './routes/stream.js';
 import catalogueRoutes from './routes/catalogue.js';
 import unifiedCatalogueRoutes, { openArtworkRoutes } from './routes/catalogue-unified.js';
+import billingRoutes from './routes/billing.js';
+import { billingProblem } from './services/billing.js';
 import adminRoutes from './routes/admin.js';
 import healthRoutes from './routes/health.js';
 import appRoutes from './routes/app.js';
@@ -67,6 +69,8 @@ export async function buildServer({ logger = true } = {}) {
      The address carries a signature instead — see artSignature. */
   await app.register(openArtworkRoutes, { prefix: '/api/v1' });
   await app.register(streamRoutes, { prefix: '/api/v1' });
+  await app.register(billingRoutes, { prefix: '/api/v1' });
+  if (billingProblem() && billingProblem() !== 'not set up') app.log.warn(`Billing is off: ${billingProblem()}`);
   await app.register(adminRoutes, { prefix: '/api/v1/admin' });
   /* The short, unversioned paths, pointing at the catalogue. */
   await app.register(compatRoutes, { prefix: '/api' });

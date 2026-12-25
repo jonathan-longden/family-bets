@@ -238,26 +238,70 @@ the first time it signs in and stays registered.
 - At the limit, a new device gets `409 device_limit` until one is removed with
   `DELETE /api/v1/me/devices/:id`, by an administrator, or with
   `telly-admin.js remove-device`.
-- Removing a device ends its sessions, and that install cannot register again.
-  Clearing the app's data makes it a new device.
+- Somebody full up and signed out everywhere is shown their devices when they
+  sign in, once the password is right, and picks one to replace
+  (`removeDevice` in the login body).
+- Removing a device ends its sessions, and that key is never accepted again:
+  `403 device_removed`. The apps offer *Add this device again*, which makes a
+  new key, needs the password, and uses a place like any new device.
 - The count and the insert share one write transaction, so simultaneous
   sign-ins cannot exceed the limit.
 
-## The commercial foundation
+## Subscriptions
 
-`009_commercial.sql` adds three tables: `subscriptions`, `payment_events` and
-`subscription_entitlements`. **Billing is not live.** Nothing reads or writes
-them yet: there is no checkout, trial, renewal or webhook, and an account's
-access is still decided by `enabled` and `expires_at`.
+Seven days free with a card, then £19.99 a year through Stripe until cancelled.
+**It is off** until it is set up, and has only been run against a stand-in for
+Stripe, not against Stripe itself.
 
-A subscription starts as `incomplete`, which grants nothing, so a trial can
-only come from code that has verified the provider's confirmation.
-`payment_events` is unique on provider and event id, so a repeated webhook can
-be recognised. No card details belong in any of them.
+### Setting it up
 
-To settle before billing is built: deleting a user also deletes their
-subscription rows. It does not cancel anything at the payment provider, and
-financial records may have to be kept.
+Do all of this in Stripe's test mode first.
+
+1. In Stripe, create a product with a price of £19.99 GBP, recurring yearly.
+2. Turn on the customer portal, and allow customers to cancel at the end of
+   the period and update their card.
+3. Turn on Stripe's trial-ending reminder emails.
+4. Add a webhook to `https://your-server/api/v1/billing/stripe/webhook` for
+   `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed` and
+   all the `customer.subscription.*` events.
+5. Set these and restart:
+
+        TELLY_STRIPE_KEY=sk_test_...
+        TELLY_STRIPE_WEBHOOK_SECRET=whsec_...
+        TELLY_STRIPE_PRICE=price_...
+        TELLY_PUBLIC_URL=https://your-server
+
+A live key does nothing until `TELLY_STRIPE_LIVE=true`. The log says why if
+billing is off when only some of it is set.
+
+### How it behaves
+
+    GET  /api/v1/billing                   what the account has, and the plan
+    POST /api/v1/billing/checkout          {accept: true} -> {url} on Stripe
+    POST /api/v1/billing/portal            -> {url}, to change card or cancel
+    POST /api/v1/billing/stripe/webhook    Stripe only; signature required
+
+- Cards are entered on Stripe's pages and never reach this server.
+- Access comes only from what Stripe reports. An event is a prompt to read the
+  subscription afresh, so repeats and late arrivals do no harm.
+- The price is checked against £19.99 a year before anybody is sent to pay.
+- One trial per account, and an open checkout is reused rather than doubled.
+
+| Subscription | Can play |
+|---|---|
+| trialing, active | yes |
+| cancelled, period still running | until it ends |
+| renewal failed | 7 days (`TELLY_BILLING_GRACE_DAYS`) while Stripe retries |
+| ended, unpaid, paused, incomplete | no: `402 subscription_required` |
+| never had one | yes, unless disabled or expired |
+| administrator | yes |
+
+Only playback is refused. Signing in still works, so somebody can renew. The
+"never had one" row is what keeps accounts made by hand working.
+
+**Refunds and disputes** do not change access by themselves. Cancel the
+subscription in Stripe as well, and it ends here. An account with a running
+subscription cannot be deleted until that is done.
 
 ### Upgrading
 
@@ -265,23 +309,24 @@ financial records may have to be kept.
 2. Update the code, run `npm ci`, and start the server. Migrations run once,
    on their own, and a failed one is rolled back.
 
-Accounts, devices and sessions are not modified. Two things to know:
+- `009_commercial.sql` and `011_billing_accounts.sql` only add tables.
+- `010_three_devices.sql` raises accounts allowed fewer than three devices to
+  three. Accounts allowed more keep what they have.
+- **Old devices now count.** Every device an account signed in on and never
+  removed is still registered. They keep working, even above the limit, but a
+  new one has to replace one of them.
 
-- **Existing accounts keep the limit they have**, which was two by default.
-  Only new accounts get three. Raise one with
-  `PATCH /api/v1/admin/users/:id` and `{"maxDevices": 3}`.
-- **Old devices now count.** Every device an account ever signed in on and
-  never removed is still registered. They all keep working, even above the
-  limit, but a new one is refused until enough are removed.
-
-To go back, restore the copy of `data/` with the old code. The old code also
-runs against the new database, because it ignores the extra tables.
+To go back, restore the copy of `data/` with the old code.
 
 ## What is not built yet
 
-- **Billing**, as above, and **a screen for managing devices**. The API is
-  there, but neither the web app nor the Android app has a page for it, so at
-  the limit somebody signed out everywhere needs an administrator.
+- **Signing up.** Accounts are still made by an administrator, so there is no
+  way yet for a stranger to become a customer.
+- **Paying inside the Android app.** Google Play has its own rules for that.
+  The Android app says when a subscription has ended and offers no payment.
+- **A customer's own playlists on their account.** Playlists on the server are
+  the operator's. One added straight into an app needs no account, and so no
+  subscription.
 
 - **A metadata provider.** Titles, years, seasons and episodes come from the
   filenames and the folders above them, and the technical details from

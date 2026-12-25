@@ -21,6 +21,7 @@ import { decideReview, mergeWorks, catalogueCounts, forgetProvider }
 import { artworkStats, pruneArtwork } from '../services/artwork.js';
 import { artworkPass, artworkSummary } from '../services/posters.js';
 import { runOnce } from '../services/scheduler.js';
+import { liveSubscription } from '../services/billing.js';
 import { revokeAllForUser } from '../services/sessions.js';
 import { openDb, nowIso } from '../db/index.js';
 import { badRequest } from '../lib/errors.js';
@@ -90,6 +91,8 @@ export default async function adminRoutes(app) {
   app.delete('/users/:id', async (request) => {
     const id = Number(request.params.id);
     if (id === request.auth.user.id) throw badRequest('You cannot delete the account you are signed in with.');
+    /* Deleting the account here would not stop Stripe charging for it. */
+    if (liveSubscription(id)) throw badRequest('This account has a subscription. Cancel it in Stripe first, then delete the account.');
     openDb().prepare('DELETE FROM users WHERE id = ?').run(id);
     return { ok: true };
   });

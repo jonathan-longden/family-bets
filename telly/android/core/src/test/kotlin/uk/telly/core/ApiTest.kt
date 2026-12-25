@@ -96,6 +96,8 @@ class ApiTest {
             Triple(403, "account_disabled", ApiFailure.ACCOUNT_DISABLED),
             Triple(403, "account_expired", ApiFailure.ACCOUNT_EXPIRED),
             Triple(409, "device_limit", ApiFailure.DEVICE_LIMIT),
+            Triple(403, "device_removed", ApiFailure.DEVICE_REMOVED),
+            Triple(402, "subscription_required", ApiFailure.SUBSCRIPTION_REQUIRED),
             Triple(429, "rate_limited", ApiFailure.RATE_LIMITED),
             Triple(400, "bad_request", ApiFailure.BAD_REQUEST)
         )
@@ -105,6 +107,31 @@ class ApiTest {
             assertEquals(expected, e.failure, "status $status/$code")
             assertEquals("Something a person can read.", e.message)
         }
+    }
+
+    @Test fun `a full account says which devices are on it, and one can be swapped`() {
+        server.enqueue(json(409, """{"error":{"code":"device_limit","message":"Full.","detail":{"maxDevices":3,"devices":[
+          {"id":4,"name":"Bedroom","platform":"android","lastSeenAt":"2026-12-25T10:00:00.000Z","active":false,"removed":false,"current":false}]}}}"""))
+        val e = assertFailsWith<ApiException> { api.login("john", "pw", device) }
+        assertEquals(ApiFailure.DEVICE_LIMIT, e.failure)
+        assertEquals(3, e.allowance?.maxDevices)
+        assertEquals("Bedroom", e.allowance?.devices?.single()?.name)
+        assertFalse(server.takeRequest().body.readUtf8().contains("removeDevice"), "nothing is given up unasked")
+
+        server.enqueue(json(200, """{"accessToken":"a","refreshToken":"r","user":{"id":2,"username":"john"}}"""))
+        api.login("john", "pw", device, removeDevice = 4)
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"removeDevice\":4"))
+    }
+
+    @Test fun `the device list leaves out removed ones and knows this one`() {
+        session.save(Tokens("a", "r", 1800, 2592000))
+        server.enqueue(json(200, """{"maxDevices":3,"devices":[
+          {"id":1,"name":"Old","removed":true,"current":false},
+          {"id":2,"name":"Here","active":true,"removed":false,"current":true}]}"""))
+        val got = api.devices()
+        assertEquals(3, got.maxDevices)
+        assertEquals(listOf("Here"), got.devices.map { it.name })
+        assertTrue(got.devices.single().current)
     }
 
     @Test fun `a lapsed session is refreshed once, silently, and the call goes through`() {

@@ -11,6 +11,8 @@ enum class ApiFailure {
     ACCOUNT_DISABLED,
     ACCOUNT_EXPIRED,
     DEVICE_LIMIT,
+    DEVICE_REMOVED,
+    SUBSCRIPTION_REQUIRED,
     SESSION_EXPIRED,
     FORBIDDEN,
     NOT_FOUND,
@@ -25,6 +27,8 @@ class ApiException(
     val failure: ApiFailure,
     override val message: String,
     val detail: String? = null,
+    /** At the device limit: what is registered, so one can be chosen to go. */
+    val allowance: DeviceAllowance? = null,
     cause: Throwable? = null
 ) : Exception(message, cause) {
 
@@ -34,12 +38,16 @@ class ApiException(
                 failure == ApiFailure.INVALID_CREDENTIALS
 
     companion object {
-        fun fromCode(code: String, message: String, detail: String? = null): ApiException {
+        fun fromCode(
+            code: String, message: String, detail: String? = null, allowance: DeviceAllowance? = null
+        ): ApiException {
             val failure = when (code) {
                 "invalid_credentials" -> ApiFailure.INVALID_CREDENTIALS
                 "account_disabled" -> ApiFailure.ACCOUNT_DISABLED
                 "account_expired" -> ApiFailure.ACCOUNT_EXPIRED
                 "device_limit" -> ApiFailure.DEVICE_LIMIT
+                "device_removed" -> ApiFailure.DEVICE_REMOVED
+                "subscription_required" -> ApiFailure.SUBSCRIPTION_REQUIRED
                 "session_expired" -> ApiFailure.SESSION_EXPIRED
                 "forbidden" -> ApiFailure.FORBIDDEN
                 "not_found" -> ApiFailure.NOT_FOUND
@@ -48,7 +56,7 @@ class ApiException(
                 "upstream_failed" -> ApiFailure.UPSTREAM_FAILED
                 else -> ApiFailure.SERVER_ERROR
             }
-            return ApiException(failure, message, detail)
+            return ApiException(failure, message, detail, allowance)
         }
     }
 }
