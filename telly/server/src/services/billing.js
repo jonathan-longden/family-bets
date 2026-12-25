@@ -14,7 +14,7 @@ import { stripe } from './stripe.js';
  */
 const PROVIDER = 'stripe';
 const PRODUCT = 'telly_annual_1999';
-export const PLAN = { amount: 1999, currency: 'gbp', interval: 'year', trialDays: 7 };
+export const PLAN = { amount: 999, currency: 'gbp', interval: 'year', trialDays: 7 };
 
 /** Still going at the provider, so it may charge somebody again. */
 const LIVE = ['trialing', 'active', 'past_due', 'unpaid', 'paused'];
@@ -196,7 +196,7 @@ async function assertPrice() {
   if (!p.active || p.unit_amount !== PLAN.amount || p.currency !== PLAN.currency ||
       p.recurring?.interval !== PLAN.interval || p.recurring?.interval_count !== 1) {
     const e = new ApiError(503, 'billing_off', 'Subscriptions are not available at the moment.');
-    e.cause = 'TELLY_STRIPE_PRICE is not an active price of 19.99 GBP a year';
+    e.cause = 'TELLY_STRIPE_PRICE is not an active price of 9.99 GBP a year';
     throw e;
   }
 }

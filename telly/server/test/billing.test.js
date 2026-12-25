@@ -14,7 +14,7 @@ const { verifySignature } = await import('../src/services/stripe.js');
 const { openDb, closeDb } = await import('../src/db/index.js');
 
 /* ------------------------------------------------------ a pretend Stripe -- */
-const PRICE = { id: 'price_1', active: true, unit_amount: 1999, currency: 'gbp', recurring: { interval: 'year', interval_count: 1 } };
+const PRICE = { id: 'price_1', active: true, unit_amount: 999, currency: 'gbp', recurring: { interval: 'year', interval_count: 1 } };
 const fake = { calls: [], price: PRICE, subs: {}, sessions: {}, down: false, n: 0 };
 const upstream = createServer((req, res) => {
   let body = '';
@@ -103,7 +103,7 @@ describe('switching it on', () => {
 
   test('a price that is not what customers are told is refused', async () => {
     const c = await customer();
-    for (const bad of [{ unit_amount: 199900 }, { currency: 'usd' }, { recurring: { interval: 'month', interval_count: 1 } }, { active: false }]) {
+    for (const bad of [{ unit_amount: 99900 }, { currency: 'usd' }, { recurring: { interval: 'month', interval_count: 1 } }, { active: false }]) {
       fake.price = { ...PRICE, ...bad };
       assert.equal((await c.checkout()).statusCode, 503);
     }
@@ -124,7 +124,7 @@ describe('starting a trial', () => {
     assert.equal(params.payment_method_collection, 'always');
     assert.equal(params['subscription_data[metadata][telly_user_id]'], String(c.user.id));
     assert.equal(headers['stripe-version'], '2025-03-31.basil');
-    assert.match(openDb().prepare("SELECT detail FROM audit_log WHERE action = 'billing_checkout' AND user_id = ?").get(c.user.id).detail, /trial=7d then 1999 gbp/);
+    assert.match(openDb().prepare("SELECT detail FROM audit_log WHERE action = 'billing_checkout' AND user_id = ?").get(c.user.id).detail, /trial=7d then 999 gbp/);
   });
 
   test('opening or abandoning a checkout is not a subscription, and changes nothing', async () => {

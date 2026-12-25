@@ -249,7 +249,7 @@ the first time it signs in and stays registered.
 
 ## Subscriptions
 
-Seven days free with a card, then £19.99 a year through Stripe until cancelled.
+Seven days free with a card, then £9.99 a year through Stripe until cancelled.
 **It is off** until it is set up, and has only been run against a stand-in for
 Stripe, not against Stripe itself.
 
@@ -257,7 +257,7 @@ Stripe, not against Stripe itself.
 
 Do all of this in Stripe's test mode first.
 
-1. In Stripe, create a product with a price of £19.99 GBP, recurring yearly.
+1. In Stripe, create a product with a price of £9.99 GBP, recurring yearly.
 2. Turn on the customer portal, and allow customers to cancel at the end of
    the period and update their card.
 3. Turn on Stripe's trial-ending reminder emails.
@@ -284,7 +284,7 @@ billing is off when only some of it is set.
 - Cards are entered on Stripe's pages and never reach this server.
 - Access comes only from what Stripe reports. An event is a prompt to read the
   subscription afresh, so repeats and late arrivals do no harm.
-- The price is checked against £19.99 a year before anybody is sent to pay.
+- The price is checked against £9.99 a year before anybody is sent to pay.
 - One trial per account, and an open checkout is reused rather than doubled.
 
 | Subscription | Can play |
