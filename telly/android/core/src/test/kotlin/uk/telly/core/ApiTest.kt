@@ -123,6 +123,20 @@ class ApiTest {
         assertTrue(server.takeRequest().body.readUtf8().contains("\"removeDevice\":4"))
     }
 
+    @Test fun `a customer's playlists are listed by name and opened one at a time`() {
+        server.enqueue(json(200, """{"accessToken":"a","refreshToken":"r",
+          "user":{"id":2,"username":"jo@example.com","customer":true},
+          "savedPlaylists":[{"id":5,"name":"tv.example","kind":"xtream"}]}"""))
+        val env = api.login("jo@example.com", "pw", device).environment
+        assertTrue(env.account.customer)
+        assertEquals(listOf(SavedPlaylist(5, "tv.example", "xtream")), env.savedPlaylists)
+        server.takeRequest()
+
+        server.enqueue(json(200, """{"playlist":{"id":5,"kind":"xtream","url":"http://p.example","username":"jo","password":"s"}}"""))
+        assertEquals(PlaylistAddress("xtream", "http://p.example", "jo", "s"), api.savedPlaylist(5))
+        assertEquals("/api/v1/me/playlists/5", server.takeRequest().path)
+    }
+
     @Test fun `the device list leaves out removed ones and knows this one`() {
         session.save(Tokens("a", "r", 1800, 2592000))
         server.enqueue(json(200, """{"maxDevices":3,"devices":[

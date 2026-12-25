@@ -9,6 +9,14 @@ import { ApiError, forbidden, sessionExpired } from '../lib/errors.js';
  * routes opt in with `preHandler: [app.authenticate]`, so a route that forgets
  * is a route that does not exist rather than a route that is open.
  */
+/**
+ * All a customer may reach: their own account. Everything else on this server
+ * belongs to the people who run it, their own films included. A list of what is
+ * allowed rather than what is not, so a route added later is closed to
+ * customers until somebody decides otherwise.
+ */
+const CUSTOMER_ROUTES = /^\/api\/v1\/(me|billing|auth)(\/|$)/;
+
 export default async function authPlugin(app) {
   app.decorateRequest('auth', null);
 
@@ -25,6 +33,8 @@ export default async function authPlugin(app) {
     // app to a login screen that will fail again without explaining itself.
     const user = assertUsable(getUser(session.user_id));
     if (!isUsable(session)) throw sessionExpired();
+    if (user.customer && !CUSTOMER_ROUTES.test(request.routeOptions.url || ''))
+      throw forbidden('That is not part of this account.');
     touch(session.device_id, request.ip);
     request.auth = { session, user, deviceId: session.device_id };
   });

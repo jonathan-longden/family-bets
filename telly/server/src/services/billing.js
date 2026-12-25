@@ -42,14 +42,14 @@ function requireBilling() {
 /**
  * May this account play things?
  *
- * An account that has never had a subscription is one the operator made and
- * looks after, and `enabled` and `expires_at` already speak for it. Once an
- * account has had one, the subscription decides.
+ * An account the operator made is theirs to look after, and `enabled` and
+ * `expires_at` already speak for it, until it takes out a subscription. For a
+ * customer, or anybody who has had a subscription, the subscription decides.
  */
 export function mayWatch(user) {
   if (user.role === 'admin') return true;
   const db = openDb();
-  if (!db.prepare('SELECT 1 FROM subscriptions WHERE user_id = ?').get(user.id)) return true;
+  if (!user.customer && !db.prepare('SELECT 1 FROM subscriptions WHERE user_id = ?').get(user.id)) return true;
   return Boolean(db.prepare(`SELECT 1 FROM subscription_entitlements
     WHERE user_id = ? AND status = 'active' AND valid_until > ?`).get(user.id, nowIso()));
 }

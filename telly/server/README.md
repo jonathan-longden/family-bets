@@ -303,6 +303,33 @@ Only playback is refused. Signing in still works, so somebody can renew. The
 subscription in Stripe as well, and it ends here. An account with a running
 subscription cannot be deleted until that is done.
 
+## Customers and sign-up
+
+`TELLY_SIGNUP=true` turns the server into a service. The app it serves then
+asks for an account before anything else, and offers no channels of its own.
+It stays shut, with the reason in the log, until payments work and
+`TELLY_TERMS_URL` and `TELLY_PRIVACY_URL` are set.
+
+    POST   /api/v1/auth/signup         {email, password, acceptTerms: true, device}
+    GET    /api/v1/me/playlists        names only
+    POST   /api/v1/me/playlists        {kind: m3u_url|xtream, url, username, password}
+    GET    /api/v1/me/playlists/:id    with its address; needs a subscription
+    DELETE /api/v1/me/playlists/:id
+    POST   /api/v1/me/password         {current, next}
+    POST   /api/v1/me/close            {password}; deletes the account
+
+- **A customer reaches `/me`, `/billing` and `/auth`, and nothing else.** The
+  channels, films and folders on the server belong to the household. The rule
+  is a list of what is allowed, in `plugins/auth.js`, so a new route is closed
+  to customers unless it is added there.
+- **Accounts an operator makes are not customers.** They need no subscription
+  and work as they always did, on the same server.
+- **Playlist addresses are encrypted** under a key from `TELLY_SECRET` or
+  `data/secret.key`. Lose it or change it and saved playlists cannot be read
+  again, so back it up with the database.
+- **The server never fetches a customer's playlist.** Their own devices do.
+- An account can be deleted once its subscription is cancelled.
+
 ### Upgrading
 
 1. Stop the server and copy the whole `data/` folder somewhere safe.
@@ -310,6 +337,8 @@ subscription cannot be deleted until that is done.
    on their own, and a failed one is rolled back.
 
 - `009_commercial.sql` and `011_billing_accounts.sql` only add tables.
+- `012_customers.sql` adds a table and three columns. No existing account
+  becomes a customer.
 - `010_three_devices.sql` raises accounts allowed fewer than three devices to
   three. Accounts allowed more keep what they have.
 - **Old devices now count.** Every device an account signed in on and never
@@ -320,13 +349,13 @@ To go back, restore the copy of `data/` with the old code.
 
 ## What is not built yet
 
-- **Signing up.** Accounts are still made by an administrator, so there is no
-  way yet for a stranger to become a customer.
+- **Email.** Nothing is sent, so an address is not confirmed and a forgotten
+  password needs an administrator to reset it. Needed before a public launch.
 - **Paying inside the Android app.** Google Play has its own rules for that.
   The Android app says when a subscription has ended and offers no payment.
-- **A customer's own playlists on their account.** Playlists on the server are
-  the operator's. One added straight into an app needs no account, and so no
-  subscription.
+- **The Android app insisting on an account.** It plays a customer's saved
+  playlists once they sign in, but still takes a playlist on its own, because
+  there is no public server yet for it to point at.
 
 - **A metadata provider.** Titles, years, seasons and episodes come from the
   filenames and the folders above them, and the technical details from

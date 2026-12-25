@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { authenticate, publicUser, sectionsFor } from '../services/users.js';
+import { savedPlaylists, signUp } from '../services/customers.js';
 import { registerDevice, listDevices, publicDevice } from '../services/devices.js';
 import { issueSession, rotate, revoke } from '../services/sessions.js';
 import { sourcesForUser } from '../services/sources.js';
@@ -26,6 +27,10 @@ const loginBody = {
   }
 };
 
+/* By address alone. The general limit counts each Authorization header
+   separately, and anybody guessing passwords can send a new one every time. */
+const perAddress = (max, timeWindow) => ({ rateLimit: { max, timeWindow, keyGenerator: (request) => request.ip } });
+
 function audit(userId, action, detail, ip) {
   openDb().prepare('INSERT INTO audit_log (at, user_id, actor, action, detail, ip) VALUES (?, ?, ?, ?, ?, ?)')
     .run(nowIso(), userId, 'api', action, detail || '', ip || '');
@@ -39,6 +44,7 @@ export function environmentFor(user, deviceId) {
     playlists: sourcesForUser(user.id).map(s => ({
       id: s.id, name: s.name, kind: s.kind, channelCount: s.channel_count, lastSyncedAt: s.last_synced_at
     })),
+    savedPlaylists: savedPlaylists(user.id),
     devices: listDevices(user.id).map(d => publicDevice(d, deviceId))
   };
 }
@@ -46,7 +52,7 @@ export function environmentFor(user, deviceId) {
 export default async function authRoutes(app) {
   app.post('/login', {
     schema: { body: loginBody },
-    config: { rateLimit: { max: config.rateLimit.loginPerMinute, timeWindow: '1 minute' } }
+    config: perAddress(config.rateLimit.loginPerMinute, '1 minute')
   }, async (request, reply) => {
     const { username, password, device, removeDevice } = request.body;
     const user = await authenticate(username, password);
@@ -57,6 +63,31 @@ export default async function authRoutes(app) {
     const tokens = issueSession(user.id, dev.id);
     audit(user.id, 'login', `device=${dev.name}`, request.ip);
     return reply.send({ ...tokens, ...environmentFor(user, dev.id), device: { id: dev.id, name: dev.name } });
+  });
+
+  app.post('/signup', {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['email', 'password', 'device', 'acceptTerms'],
+        properties: {
+          email: { type: 'string', minLength: 3, maxLength: 254 },
+          password: { type: 'string', minLength: 8, maxLength: 200 },
+          acceptTerms: { type: 'boolean', const: true },
+          device: loginBody.properties.device
+        }
+      }
+    },
+    config: perAddress(config.rateLimit.signupPerHour, '1 hour')
+  }, async (request, reply) => {
+    const { device } = request.body;
+    const user = await signUp(request.body);
+    const dev = registerDevice(user.id, {
+      key: device.key, name: device.name, platform: device.platform, appVersion: device.appVersion, ip: request.ip
+    }, user.max_devices);
+    const tokens = issueSession(user.id, dev.id);
+    audit(user.id, 'signup', 'accepted terms', request.ip);
+    return reply.status(201).send({ ...tokens, ...environmentFor(user, dev.id), device: { id: dev.id, name: dev.name } });
   });
 
   app.post('/refresh', {

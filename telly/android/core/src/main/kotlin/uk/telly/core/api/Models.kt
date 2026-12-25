@@ -7,7 +7,9 @@ data class Account(
     val displayName: String,
     val role: String,
     val expiresAt: String?,
-    val maxDevices: Int
+    val maxDevices: Int,
+    /** Joined a service, rather than being one of a household. */
+    val customer: Boolean = false
 ) {
     val isAdmin: Boolean get() = role == "admin"
 }
@@ -45,8 +47,15 @@ data class Environment(
     val account: Account,
     val sections: Sections,
     val playlists: List<PlaylistSummary>,
-    val devices: List<DeviceSummary>
+    val devices: List<DeviceSummary>,
+    val savedPlaylists: List<SavedPlaylist> = emptyList()
 )
+
+/** A playlist a customer keeps on their account. Its address is asked for separately. */
+data class SavedPlaylist(val id: Long, val name: String, val kind: String)
+
+/** That address, for loading there and then. Not to be stored. */
+data class PlaylistAddress(val kind: String, val url: String, val username: String, val password: String)
 
 data class Tokens(
     val accessToken: String,

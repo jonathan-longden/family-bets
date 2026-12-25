@@ -26,6 +26,15 @@ describe('rate limiting', () => {
     assert.ok(codes.includes(429), 'then the door closes');
   });
 
+  test('sending a different token each time does not reset the count', async () => {
+    const codes = [];
+    for (let i = 0; i < 9; i++) codes.push((await app.inject({
+      method: 'POST', url: '/api/v1/auth/login', headers: { authorization: `Bearer guess-${i}` },
+      payload: { username: 'john', password: 'wrongpassword', device: { key: 'device-key-1' } }
+    })).statusCode);
+    assert.ok(codes.includes(429));
+  });
+
   test('being throttled still speaks plainly, and never leaks internals', async () => {
     let res;
     for (let i = 0; i < 12; i++) res = await login(app, 'john', 'wrongpassword');

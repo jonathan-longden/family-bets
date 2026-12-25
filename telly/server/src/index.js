@@ -15,6 +15,7 @@ import catalogueRoutes from './routes/catalogue.js';
 import unifiedCatalogueRoutes, { openArtworkRoutes } from './routes/catalogue-unified.js';
 import billingRoutes from './routes/billing.js';
 import { billingProblem } from './services/billing.js';
+import { signupProblem } from './services/customers.js';
 import adminRoutes from './routes/admin.js';
 import healthRoutes from './routes/health.js';
 import appRoutes from './routes/app.js';
@@ -71,6 +72,7 @@ export async function buildServer({ logger = true } = {}) {
   await app.register(streamRoutes, { prefix: '/api/v1' });
   await app.register(billingRoutes, { prefix: '/api/v1' });
   if (billingProblem() && billingProblem() !== 'not set up') app.log.warn(`Billing is off: ${billingProblem()}`);
+  if (config.signup.enabled && signupProblem()) app.log.warn(`Sign-up is shut: ${signupProblem()}`);
   await app.register(adminRoutes, { prefix: '/api/v1/admin' });
   /* The short, unversioned paths, pointing at the catalogue. */
   await app.register(compatRoutes, { prefix: '/api' });

@@ -201,6 +201,11 @@ class TellyApi(
     fun recent(): List<ServerChannel> = channelList(get(url("me", "recent")).optJSONArray("channels"))
 
     fun devices(): DeviceAllowance = allowance(get(url("me", "devices")))
+    fun savedPlaylist(id: Long): PlaylistAddress {
+        val p = get(url("me", "playlists", id.toString())).optJSONObject("playlist") ?: JSONObject()
+        return PlaylistAddress(p.optString("kind"), p.optString("url"), p.optString("username"), p.optString("password"))
+    }
+
     fun removeDevice(id: Long) { delete(url("me", "devices", id.toString())) }
 
     /**
@@ -235,7 +240,8 @@ class TellyApi(
                 displayName = u.optString("displayName").ifEmpty { u.optString("username") },
                 role = u.optString("role", "user"),
                 expiresAt = u.optString("expiresAt").ifEmpty { null },
-                maxDevices = u.optInt("maxDevices", 1)
+                maxDevices = u.optInt("maxDevices", 1),
+                customer = u.optBoolean("customer")
             ),
             sections = Sections(sections),
             playlists = (o.optJSONArray("playlists") ?: JSONArray()).let { arr ->
@@ -245,7 +251,13 @@ class TellyApi(
                         p.optInt("channelCount"), p.optString("lastSyncedAt").ifEmpty { null })
                 }
             },
-            devices = deviceList(o.optJSONArray("devices"))
+            devices = deviceList(o.optJSONArray("devices")),
+            savedPlaylists = (o.optJSONArray("savedPlaylists") ?: JSONArray()).let { arr ->
+                (0 until arr.length()).map {
+                    val p = arr.getJSONObject(it)
+                    SavedPlaylist(p.optLong("id"), p.optString("name"), p.optString("kind"))
+                }
+            }
         )
     }
 

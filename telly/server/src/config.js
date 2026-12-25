@@ -90,6 +90,16 @@ export const config = {
     apiBase: env('TELLY_STRIPE_API', 'https://api.stripe.com')
   },
 
+  /**
+   * Letting the public sign up. Switches this server into being a service:
+   * the app it serves then asks for an account before anything else.
+   */
+  signup: {
+    enabled: bool('TELLY_SIGNUP', 'false'),
+    termsUrl: env('TELLY_TERMS_URL', ''),
+    privacyUrl: env('TELLY_PRIVACY_URL', '')
+  },
+
   /* The app's own files, served from this server so the browser and the API
      share an origin — see routes/app.js. Default: the directory above this
      one, which is where index.html lives in this repository. */
@@ -137,6 +147,7 @@ export const config = {
 
   rateLimit: {
     loginPerMinute: int('TELLY_RL_LOGIN', 10),
+    signupPerHour: int('TELLY_RL_SIGNUP', 10),
     apiPerMinute: int('TELLY_RL_API', 300)
   },
 

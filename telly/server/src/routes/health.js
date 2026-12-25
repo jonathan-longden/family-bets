@@ -1,5 +1,6 @@
 import { openDb } from '../db/index.js';
 import { config } from '../config.js';
+import { signupProblem } from '../services/customers.js';
 
 /**
  * Unauthenticated on purpose, and deliberately dull: enough for the app's
@@ -14,7 +15,10 @@ export default async function healthRoutes(app) {
       api: 'v1',
       // Tells a fresh install whether anybody has set the server up yet.
       configured: users > 0,
-      streamMode: config.streamMode
+      streamMode: config.streamMode,
+      /* Present when the public may join, with what they have to agree to. */
+      signup: signupProblem() ? undefined
+        : { termsUrl: config.signup.termsUrl, privacyUrl: config.signup.privacyUrl }
     };
   });
 }

@@ -54,7 +54,8 @@ describe('upgrading an existing installation', () => {
     assert.equal(count(), 1);
     const now = snapshot(openDb());
     assert.deepEqual(now.users.map(u => u.max_devices), [3, 3, 8], 'raised to three, never lowered');
-    assert.deepEqual({ ...now, users: now.users.map((u, i) => ({ ...u, max_devices: before009.users[i].max_devices })) }, before009);
+    assert.deepEqual({ ...now, users: now.users.map((u, i) => ({ ...before009.users[i], ...Object.fromEntries(Object.keys(before009.users[i]).map(k => [k, k === 'max_devices' ? before009.users[i][k] : u[k]])) })) }, before009);
+    assert.ok(now.users.every(u => u.customer === 0 && u.email === null), 'nobody already here becomes a customer');
     closeDb();
     openDb();                              // a restart
     assert.equal(count(), 1);

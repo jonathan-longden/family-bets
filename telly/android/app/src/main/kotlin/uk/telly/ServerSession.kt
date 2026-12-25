@@ -51,6 +51,29 @@ class ServerSession(private val store: ServerStore) {
 
     fun categories(kind: String = "live"): List<Category> = api().categories(kind)
 
+    /**
+     * Everything this account watches. A household's channels come from the
+     * server; a customer's come from their own playlists, which this device
+     * loads for itself, straight from wherever they are.
+     */
+    fun library(env: Environment): List<Channel> {
+        if (!env.account.customer) return channels()
+        val failures = ArrayList<Exception>()
+        val all = env.savedPlaylists.flatMap { saved ->
+            try {
+                val p = api().savedPlaylist(saved.id)
+                (if (p.kind == "xtream") Loader.fromXtream(p.url, p.username, p.password) {} else Loader.fromUrl(p.url)).channels
+            } catch (e: Exception) {
+                // No subscription, or signed out: the same answer for every one of them.
+                if (e is ApiException && (e.needsSignIn || e.failure == ApiFailure.SUBSCRIPTION_REQUIRED)) throw e
+                failures += e
+                emptyList()
+            }
+        }
+        if (all.isEmpty() && failures.isNotEmpty()) throw failures.first()
+        return all.distinctBy { it.id }.mapIndexed { i, c -> c.copy(number = i + 1) }
+    }
+
     fun devices(): DeviceAllowance = api().devices()
     fun removeDevice(id: Long) = api().removeDevice(id)
 

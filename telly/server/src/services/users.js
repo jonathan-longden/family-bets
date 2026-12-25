@@ -6,7 +6,8 @@ export const SECTIONS = ['live', 'guide', 'movies', 'series', 'favourites', 'rec
 
 const DEFAULT_SECTIONS = ['live', 'guide', 'movies', 'series', 'favourites', 'recent', 'settings'];
 
-export async function createUser({ username, password, role = 'user', displayName = '', maxDevices, expiresAt = null, sections = DEFAULT_SECTIONS }) {
+export async function createUser({ username, password, role = 'user', displayName = '', maxDevices, expiresAt = null, sections = DEFAULT_SECTIONS,
+                                   email = null, customer = false }) {
   const db = openDb();
   const name = String(username || '').trim();
   if (!/^[A-Za-z0-9._-]{3,32}$/.test(name))
@@ -17,10 +18,12 @@ export async function createUser({ username, password, role = 'user', displayNam
   const pw = await hashPassword(password);
   const now = nowIso();
   const info = db.prepare(`INSERT INTO users
-      (username, display_name, password_hash, password_salt, password_algo, role, enabled, expires_at, max_devices, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`)
+      (username, display_name, password_hash, password_salt, password_algo, role, enabled, expires_at, max_devices, created_at, updated_at,
+       email, customer, terms_accepted_at)
+      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`)
     .run(name, displayName || name, pw.hash, pw.salt, pw.algo, role,
-         expiresAt, maxDevices ?? (await import('../config.js')).config.defaults.maxDevices, now, now);
+         expiresAt, maxDevices ?? (await import('../config.js')).config.defaults.maxDevices, now, now,
+         email, customer ? 1 : 0, customer ? now : null);
 
   const id = Number(info.lastInsertRowid);
   setSections(id, sections);
@@ -34,8 +37,11 @@ export function getUser(id) {
   return row;
 }
 
+/** By username, or by email. A username cannot hold an @, so they never clash. */
 export function findByUsername(username) {
-  return openDb().prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
+  const name = String(username || '').trim();
+  if (name.includes('@')) return openDb().prepare('SELECT * FROM users WHERE email = ?').get(name.toLowerCase());
+  return openDb().prepare('SELECT * FROM users WHERE username = ?').get(name);
 }
 
 export function setSections(userId, sections) {
@@ -88,21 +94,22 @@ export function setEnabled(userId, enabled) {
 }
 
 export function listUsers() {
-  return openDb().prepare(`SELECT id, username, display_name, role, enabled, expires_at, max_devices, created_at
+  return openDb().prepare(`SELECT id, username, display_name, role, enabled, expires_at, max_devices, created_at, email, customer
                            FROM users ORDER BY username`).all();
 }
 
 /** One account as an administrator sees it: the same columns as listUsers(). */
 export function adminUser(user) {
-  const { id, username, display_name, role, enabled, expires_at, max_devices, created_at } = user;
-  return { id, username, display_name, role, enabled, expires_at, max_devices, created_at };
+  const { id, username, display_name, role, enabled, expires_at, max_devices, created_at, email, customer } = user;
+  return { id, username, display_name, role, enabled, expires_at, max_devices, created_at, email, customer };
 }
 
 /** What the client is told about itself. Never the password columns. */
 export function publicUser(user) {
   return {
     id: user.id,
-    username: user.username,
+    username: user.email || user.username,
+    customer: Boolean(user.customer),
     displayName: user.display_name || user.username,
     role: user.role,
     expiresAt: user.expires_at,

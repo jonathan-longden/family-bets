@@ -54,10 +54,10 @@ fun LoginScreen(
 
                 Spacer(Modifier.height(36.dp))
                 TvField(
-                    label = "Username",
+                    label = "Email or username",
                     value = username,
                     onValueChange = { username = it },
-                    hint = "your account name",
+                    hint = "",
                     modifier = Modifier.focusRequester(first)
                 )
                 Spacer(Modifier.height(22.dp))

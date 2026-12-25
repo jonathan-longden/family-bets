@@ -1160,6 +1160,25 @@ body.scale-l{font-size:20px;--rowH:88px;--grpH:58px}
 .tile .cap b{font-size:20px;font-weight:600}
 .tile .cap i{font-size:16px}
 
+/* ---- joining ---- */
+body[data-screen="join"] #rail .nv,body[data-screen="join"] #topSearch,body[data-screen="join"] #topSettings{display:none}
+.joinwrap{display:grid;grid-template-columns:minmax(0,1fr) 620px;gap:90px;align-items:center;min-height:100%;
+  max-width:1560px;margin:0 auto}
+.joinsay h1{font-size:96px;line-height:.94;font-weight:800;letter-spacing:-.012em;max-width:9ch}
+.joinsay p{font-size:26px;line-height:1.36;color:#d5def0;margin-top:26px;max-width:34ch}
+.joinsay ul{list-style:none;padding:0;margin:32px 0 0;display:grid;gap:14px;font-size:22px}
+.joinsay li{padding-left:34px;position:relative}
+.joinsay li::before{content:"";position:absolute;left:4px;top:.36em;width:11px;height:11px;transform:rotate(45deg);background:var(--gold)}
+#joinForm h2{font-size:36px;margin-bottom:20px}
+#joinForm .fl{margin-top:18px}
+#joinForm .btn{width:100%;margin-top:14px}
+#joinForm .hint,.agree{font-size:18px}
+#joinTrial{color:#d5def0;font-size:20px;margin-bottom:10px}
+.agree{display:flex;gap:14px;align-items:flex-start;margin:20px 0 8px;line-height:1.4}
+.agree input{width:28px;height:28px;flex:0 0 auto;accent-color:var(--gold);border-radius:6px}
+.agree a{color:var(--gold)}
+#acctForm .fl{margin-top:14px}
+
 /* ---- the wall, with the title you are on beside it ---- */
 .colwrap{display:flex;gap:44px;align-items:flex-start}
 .colwrap .grid{flex:1;min-width:0;padding:4px}
@@ -1857,6 +1876,28 @@ body.scale-l{font-size:20px;--rowH:88px;--grpH:58px}
         <button class="btn f" data-f id="subManage" hidden>Manage or cancel</button>
       </div>
 
+      <div class="spanel" id="mylistPanel" hidden>
+        <h3>Your playlists</h3>
+        <div id="mylists"></div>
+        <button class="btn f" data-f data-go="playlist"><svg class="ic"><use href="#i-plus"/></svg>Add a playlist</button>
+      </div>
+
+      <div class="spanel" id="acctPanel" hidden>
+        <h3>Your account</h3>
+        <div class="kv"><span>Email</span><b id="acctEmail"></b></div>
+        <button class="btn f" data-f id="acctOut">Sign out</button>
+        <button class="btn f" data-f id="acctPw">Change password</button>
+        <button class="btn f danger" data-f id="acctClose">Delete my account</button>
+        <form id="acctForm" hidden novalidate>
+          <p class="hint" id="acctHint"></p>
+          <label class="fl" for="acctNow">Current password</label>
+          <input id="acctNow" class="in f" data-f type="password" autocomplete="current-password" />
+          <div id="acctNewRow"><label class="fl" for="acctNew">New password</label>
+            <input id="acctNew" class="in f" data-f type="password" autocomplete="new-password" /></div>
+          <button class="btn f" data-f id="acctGo" type="submit"></button>
+        </form>
+      </div>
+
       <div class="spanel" id="devPanel" hidden>
         <h3>Your devices</h3>
         <p class="hint" id="devHint"></p>
@@ -1870,6 +1911,40 @@ body.scale-l{font-size:20px;--rowH:88px;--grpH:58px}
         <button class="btn f danger" data-f id="setClearFav"><svg class="ic"><use href="#i-trash"/></svg>Clear favourites</button>
         <button class="btn f danger" data-f id="setForget"><svg class="ic"><use href="#i-trash"/></svg>Forget everything</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ JOIN ============
+       Only on a server the public may join. The same screen carries somebody
+       from here to the trial, so there is one thing to do at a time. -->
+  <section class="screen" id="join" data-screen="join">
+    <div class="joinwrap">
+      <div class="joinsay">
+        <h1 id="joinTitle">Your telly, on every screen</h1>
+        <p id="joinLead">Bring your own playlist. Telly keeps it on your account and plays it on up to three devices.</p>
+        <ul id="joinPoints">
+          <li>Free for 7 days, then £19.99 a year</li>
+          <li>Cancel online whenever you like</li>
+          <li>Telly is a player. It comes with no channels or films</li>
+        </ul>
+      </div>
+      <form class="form" id="joinForm" novalidate>
+        <h2 id="joinHead">Create your account</h2>
+        <div id="joinFields">
+          <label class="fl" for="joinEmail" id="joinEmailLabel">Email</label>
+          <input id="joinEmail" class="in f" data-f type="email" autocomplete="username" autocapitalize="none" spellcheck="false" />
+          <label class="fl" for="joinPass">Password</label>
+          <input id="joinPass" class="in f" data-f type="password" autocomplete="new-password" />
+          <p class="hint" id="joinPassHint">At least 8 characters.</p>
+          <label class="agree" id="joinAgreeRow"><input type="checkbox" id="joinAgree" class="f" data-f />
+            <span>I agree to the <a id="joinTermsLink" target="_blank" rel="noopener">terms</a> and have read the
+              <a id="joinPrivacyLink" target="_blank" rel="noopener">privacy policy</a></span></label>
+        </div>
+        <p class="hint" id="joinTrial" hidden></p>
+        <button class="btn gold f" data-f id="joinGo" type="submit">Create account</button>
+        <button class="btn f" data-f id="joinSwap" type="button">I already have an account</button>
+        <div class="msg" id="joinMsg" role="status"></div>
+      </form>
     </div>
   </section>
 
@@ -2074,7 +2149,9 @@ const K = {
   closed:'telly.closed', ui:'telly.ui',
   /* The signed-in Telly server: its address and this session's tokens.
      Never the password. */
-  srv:'telly.server', dev:'telly.device'
+  srv:'telly.server', dev:'telly.device',
+  /* Remembered so that a service whose server is briefly away still asks. */
+  service:'telly.service'
 };
 const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
@@ -2662,9 +2739,16 @@ async function srvLogin(host, username, password, removeDevice){
       removeDevice
     })
   });
+  srvKeep(host, got, username);
+  return got;
+}
+
+function srvKeep(host, got, username){
   srvSave({
     host, access: got.accessToken, refresh: got.refreshToken,
     user: (got.user && got.user.username) || username,
+    /* Somebody who joined, rather than one of the household. */
+    customer: !!(got.user && got.user.customer),
     /* The server says what this account is. The app reads it only to decide
        which settings panels to draw — every one of those calls is checked
        again at the server, so a browser claiming to be an administrator
@@ -2672,7 +2756,6 @@ async function srvLogin(host, username, password, removeDevice){
     role: (got.user && got.user.role) || 'viewer',
     playlists: got.playlists || []
   });
-  return got;
 }
 
 function srvLogout(){
@@ -3457,11 +3540,16 @@ $('#clearSearch').onclick = () => {
    ================================================================ */
 const TITLES = {
   home:'Home', live:'Live TV', guide:'TV Guide', collection:'Collection',
-  show:'Series', shelf:'', settings:'Settings', playlist:'Add playlist'
+  show:'Series', shelf:'', settings:'Settings', playlist:'Add playlist', join:'Join'
 };
 
 function go(name, opts){
   opts = opts || {};
+  /* On a service, joining comes first, and then a subscription. The server
+     holds both of those lines itself; this is so nobody walks into them. Not
+     knowing yet is not a no: a reload asks before it decides. */
+  if (service && name !== 'join' && (!srvState() || (isCustomer() && state.canWatch === false && name !== 'settings'))) name = 'join';
+  if (name === 'join') paintJoin();
   /* Sport and News are headings Telly works out from the channels, so they
      open Live TV already filtered rather than being screens of their own. */
   if (name === 'sport' || name === 'news'){
@@ -3712,11 +3800,13 @@ function paintHero(){
     $('#heroMore use').setAttribute('href', '#i-live');
     $('#heroPlayT').textContent = 'Add playlist';
     $('#heroMoreT').textContent = 'Free channels';
+    bMore.hidden = !!service;
     bPlay.onclick = () => go('playlist');
     bMore.onclick = () => { go('playlist'); const b = $('.opt[data-tab="free"]'); if (b) b.click(); };
     return;
   }
 
+  bMore.hidden = false;
   const it = pick.it;
   const series = it.kind === 'series';
   const onDemand = series || it.kind === 'movie';
@@ -3808,6 +3898,7 @@ function nothingLoaded(){
    of an acre of black: the only thing to do here is pick one, so it may as
    well be one press away. */
 function freeCards(pick, n){
+  if (service) return [];               // a service offers no channels of its own
   return FREE.filter(pick).slice(0, n).map(f => ({
     id: 'free|' + f.u, name: f.n, group: f.d || f.g, logo: '', kind: 'live', free: f
   }));
@@ -4987,7 +5078,7 @@ function refreshSettings(){
   const s = state.source;
   $('#setSrc').textContent = !s ? 'None'
     : s.type === 'url' ? s.url
-    : s.type === 'file' ? (s.name || 'Local file')
+    : s.type === 'file' || s.type === 'saved' ? (s.name || 'Local file')
     : 'Xtream · ' + s.host;
   $('#setCount').textContent = fmt(state.channels.length);
   $('#setGroups').textContent = fmt(state.groups.length);
@@ -5026,7 +5117,9 @@ function refreshSettings(){
   $('#setSrvHint').textContent = srvOn()
     ? 'The playlist and the favourites on this screen come from the account, so every device signed in to it sees the same thing. Only a pair of session tokens is kept in this browser.'
     : 'Signed in, the playlist and the favourites come from the account, so every device sees the same thing. Signed out, each device keeps its own.';
-  $('#setStoredHint').textContent = srvOn()
+  $('#setStoredHint').textContent = isCustomer()
+    ? 'Your playlists are on your account. Favourites and display settings are kept in this browser, along with a pair of session tokens.'
+    : srvOn()
     ? 'Signed in to a Telly server, the playlist and the favourites live there. This browser keeps only a pair of session tokens, which the server can revoke, and your display settings.'
     : 'Favourites, the last playlist and the last channel are kept in this browser only, so they do not follow you to another device. Xtream credentials are stored in plain text so the app can reconnect.';
 
@@ -5035,6 +5128,7 @@ function refreshSettings(){
 
   loadDevices();
   loadBilling();
+  loadMine();
 
   /* Is the server reachable, and what does it hold? Quietly, so opening
      Settings does not flash "Checking…" every time. */
@@ -5259,6 +5353,15 @@ async function loadDevices(){
 }
 
 /* --------------------------------------------------------- subscription -- */
+const billingTerms = (b) => {
+  const price = new Intl.NumberFormat('en-GB', { style:'currency', currency: b.plan.currency }).format(b.plan.amount / 100);
+  const first = longDate(Date.now() + b.plan.trialDays * 864e5);
+  return (b.plan.trialDays
+    ? 'Free for ' + b.plan.trialDays + ' days, then ' + price + ' a year. Your card is needed now. Start today and ' +
+      price + ' is taken on ' + first + ', then every year until you cancel. Cancel before ' + first + ' and you pay nothing.'
+    : price + ' a year, taken today and then every year until you cancel.') +
+    ' You can cancel here at any time. Telly is a player: it comes with no channels or films, and you add your own.';
+};
 const longDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' });
 
 async function loadBilling(){
@@ -5266,6 +5369,8 @@ async function loadBilling(){
   if (!srvState()){ panel.hidden = true; return; }
   let b;
   try { b = await srvAuthed('/billing'); } catch(e){ panel.hidden = true; return; }
+  state.canWatch = b.canWatch;
+  state.billing = b;
   const sub = b.subscription;
   /* Nothing to say to an administrator, or on a server that does not charge. */
   panel.hidden = isAdmin() || !(sub || b.available);
@@ -5287,13 +5392,7 @@ async function loadBilling(){
   }
 
   const start = !live && b.available;
-  const first = longDate(Date.now() + b.plan.trialDays * 864e5);
-  $('#subTerms').textContent = start
-    ? (b.plan.trialDays
-        ? 'Free for ' + b.plan.trialDays + ' days, then ' + price + ' a year. Your card is needed now. Start today and ' +
-          price + ' is taken on ' + first + ', then every year until you cancel. Cancel before ' + first + ' and you pay nothing.'
-        : price + ' a year, taken today and then every year until you cancel.') +
-      ' You can cancel here at any time. Telly is a player: it comes with no channels or films, and you add your own.'
+  $('#subTerms').textContent = start ? billingTerms(b)
     : sub && (sub.status === 'past_due' || sub.status === 'unpaid')
       ? 'The last payment did not go through. Update your card to keep watching.'
     : sub && sub.cancelling ? 'You will not be charged again. You can change your mind before it ends.'
@@ -5319,6 +5418,7 @@ function backFromStripe(){
   const how = new URLSearchParams(location.search).get('billing');
   if (!how) return;
   history.replaceState(null, '', location.pathname + location.hash);
+  if (isCustomer() && how === 'done') return awaitTrial();
   go('settings');
   setTimeout(() => $('#subPanel').scrollIntoView({ block:'center' }), 600);
   if (how === 'done'){
@@ -5326,6 +5426,225 @@ function backFromStripe(){
     [2000, 5000, 10000].forEach(ms => setTimeout(loadBilling, ms));
   }
 }
+
+/* ================================================================
+   JOINING, AND A CUSTOMER'S OWN ACCOUNT
+
+   `service` is what the server this page came from says about joining: null
+   for a household server or a static copy, and then none of this shows.
+   ================================================================ */
+let service = store.get(K.service, null);
+let joinMode = 'new';
+const isCustomer = () => { const st = srvState(); return !!(st && st.customer); };
+
+async function askService(){
+  if (!/^http/.test(location.protocol)) return;
+  try {
+    const res = await fetch('/api/v1/health', { cache:'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined });
+    const body = res.ok ? await res.json() : {};
+    service = (body.service === 'telly' && body.signup) || null;
+    if (service) store.set(K.service, service); else store.del(K.service);
+  } catch(e){ /* no answer: go by what it said last time */ }
+  document.body.classList.toggle('service', !!service);
+  if (service){
+    $$('.opt[data-tab="srv"],.opt[data-tab="free"]').forEach(b => { b.hidden = true; });
+    $('.pl-head p').textContent = 'A web address or an Xtream login is saved to your account, so it is there on your other devices. A file stays on this one.';
+  }
+  if (service && isCustomer()) await loadBilling();
+}
+
+function joinSay(text, kind){
+  const m = $('#joinMsg');
+  m.className = 'msg' + (text ? ' show ' + (kind || '') : '');
+  m.textContent = text || '';
+}
+
+function paintJoin(){
+  const trial = isCustomer(), b = state.billing, fresh = joinMode === 'new';
+  $('#joinFields').hidden = trial;
+  $('#joinTrial').hidden = !trial;
+  $('#joinSwap').textContent = trial ? 'Account and settings' : fresh ? 'I already have an account' : 'I need an account';
+  $('#joinAgreeRow').hidden = $('#joinPassHint').hidden = !fresh;
+  $('#joinEmailLabel').textContent = fresh ? 'Email' : 'Email or username';
+  $('#joinPass').autocomplete = fresh ? 'new-password' : 'current-password';
+  if (service){ $('#joinTermsLink').href = service.termsUrl; $('#joinPrivacyLink').href = service.privacyUrl; }
+  if (!trial){
+    $('#joinHead').textContent = fresh ? 'Create your account' : 'Sign in';
+    $('#joinGo').textContent = fresh ? 'Create account' : 'Sign in';
+    $('#joinGo').hidden = false;
+    return;
+  }
+  const sub = b && b.subscription, late = sub && (sub.status === 'past_due' || sub.status === 'unpaid');
+  const start = b && b.available && !(sub && sub.live);
+  $('#joinHead').textContent = late ? 'Your payment did not go through' : sub ? 'Your subscription has ended' : 'Start your free trial';
+  $('#joinTrial').textContent = !b ? 'Could not reach the server. Try again in a moment.'
+    : late ? 'Update your card to carry on watching.'
+    : start ? billingTerms(b) : 'Subscriptions are not available at the moment.';
+  $('#joinGo').hidden = !(start || late);
+  $('#joinGo').textContent = late ? 'Update card' : b && b.plan.trialDays ? 'Agree and start free trial' : 'Agree and subscribe';
+}
+
+$('#joinSwap').onclick = () => {
+  if (isCustomer()) return go('settings');
+  joinMode = joinMode === 'new' ? 'back' : 'new';
+  joinSay(''); $('#srvLimit').hidden = true;
+  paintJoin();
+};
+
+$('#joinForm').onsubmit = (ev) => { ev.preventDefault(); joinSubmit(); };
+async function joinSubmit(){
+  const btn = $('#joinGo');
+  if (btn.disabled) return;
+  if (isCustomer()){
+    const late = state.billing && state.billing.subscription && state.billing.subscription.live;
+    return working(btn, 'Opening Stripe…', toStripe(late ? 'portal' : 'checkout', late ? null : { accept: true }));
+  }
+  const email = $('#joinEmail').value.trim(), pass = $('#joinPass').value, fresh = joinMode === 'new';
+  if (!email || !pass) return joinSay('Enter your email and a password.', 'err');
+  if (fresh && pass.length < 8) return joinSay('The password needs at least 8 characters.', 'err');
+  if (fresh && !$('#joinAgree').checked) return joinSay('Tick the box to agree to the terms first.', 'err');
+  btn.disabled = true;
+  joinSay(fresh ? 'Creating your account…' : 'Signing in…', 'work');
+  $('#srvLimit').hidden = true;
+  try {
+    const swap = srvSwap; srvSwap = undefined;
+    if (fresh) srvKeep(location.origin, await srvJson(location.origin, '/auth/signup', {
+      method:'POST', headers:{ 'content-type':'application/json' },
+      body: JSON.stringify({ email, password: pass, acceptTerms: true,
+        device: { key: deviceKey(), name: deviceName(), platform:'web', appVersion:'1' } })
+    }), email);
+    else await srvLogin(location.origin, email, pass, swap);
+    $('#joinPass').value = '';
+    joinSay('');
+    if (!isCustomer()){                       // one of the household, on their own server
+      store.set(K.src, state.source = { type:'server', host: location.origin, user: email });
+      return restore(true);
+    }
+    await loadBilling();
+    if (state.canWatch) await openMine(); else { paintJoin(); $('#joinGo').focus(); }
+  } catch(e){
+    joinSay('');
+    if (srvRefused(e, joinSubmit, $('#joinForm'))) return;
+    joinSay(String((e && e.message) || e), 'err');
+    if (e && e.code === 'email_taken'){ joinMode = 'back'; paintJoin(); }
+  } finally { btn.disabled = false; }
+}
+
+/* Back from Stripe. It tells the server, not this page, so wait to be told. */
+async function awaitTrial(){
+  go('join');
+  $('#joinGo').hidden = true;
+  $('#joinHead').textContent = 'Nearly there';
+  $('#joinTrial').textContent = 'Waiting for Stripe to confirm. This takes a few seconds.';
+  for (let i = 0; i < 20; i++){
+    await loadBilling();
+    if (state.canWatch){ toast('Your trial has started'); return openMine(); }
+    await new Promise(done => setTimeout(done, 1500));
+  }
+  $('#joinTrial').textContent = 'Stripe has not confirmed yet. If you finished paying, reload this page in a minute.';
+}
+
+/* Straight to what they have: a saved playlist, or the place to add one. */
+async function openMine(){
+  const { playlists } = await srvAuthed('/me/playlists');
+  if (!playlists.length){ state.source = null; return go('playlist'); }
+  const at = state.source && state.source.type === 'saved' && playlists.find(p => p.id === state.source.id);
+  return openSaved(at || playlists[0]);
+}
+function openSaved(p){
+  store.set(K.src, state.source = { type:'saved', id: p.id, name: p.name });
+  return restore(true).then(() => { if (state.source && state.screen !== 'playlist') go('home'); });
+}
+
+/* A saved playlist's address, fetched when it is wanted and not kept here. */
+async function loadSaved(id, note){
+  const { playlist: p } = await srvAuthed('/me/playlists/' + id);
+  try {
+    if (p.kind === 'xtream'){ const got = await loadXtream(p.url, p.username, p.password, note); parsedEpgUrl = ''; return got; }
+    return { items: parseM3U(await fetchText(p.url)), shows: null };
+  } catch(e){
+    /* Commonly the browser refusing another site's address, which an app does not. */
+    throw new Error('"' + p.name + '" is saved on your account, but this browser could not open it. ' +
+      'Many playlists only work in the Telly app. ' + String((e && e.message) || e));
+  }
+}
+
+async function loadMine(){
+  const on = isCustomer();
+  $('#mylistPanel').hidden = $('#acctPanel').hidden = !on;
+  $('#srvPanel').hidden = on;
+  if (!on) return;
+  $('#acctEmail').textContent = srvState().user;
+  const box = $('#mylists');
+  try {
+    const { playlists } = await srvAuthed('/me/playlists');
+    box.textContent = '';
+    if (!playlists.length){ const p = mk('p', 'lnone'); p.textContent = 'None saved yet.'; box.appendChild(p); }
+    playlists.forEach(p => {
+      const here = state.source && state.source.type === 'saved' && state.source.id === p.id;
+      box.appendChild(lrow(p.name, (p.kind === 'xtream' ? 'Xtream login' : 'M3U address') + (here ? ' · open now' : ''), [
+        here || !state.canWatch ? null : { label:'Open', run: (b) => working(b, 'Opening…', () => openSaved(p)) },
+        { label:'Remove', danger:true, run: (b) => twice(b, () => working(b, 'Removing…', async () => {
+          try {
+            await srvAuthed('/me/playlists/' + p.id, { method:'DELETE' });
+            if (here) dropLibrary();
+            toast(p.name + ' removed');
+          } catch(e){ toast(String((e && e.message) || e)); }
+          await loadMine();
+        })) }
+      ]));
+    });
+  } catch(e){ box.textContent = 'Could not load your playlists.'; }
+}
+
+function dropLibrary(){
+  store.del(K.src); store.del(K.cache);
+  state.source = null;
+  state.channels = []; state.groups = []; state.movies = []; state.series = [];
+  state.currentId = null;
+  teardown(); setPlayerLive(false);
+  renderCategories(); rebuild(true); refreshHome();
+}
+function leave(){
+  srvSave(null);
+  state.canWatch = false; state.billing = null; joinMode = 'back';
+  state.favs.clear(); store.set(K.favs, []);
+  dropLibrary();
+  $('#acctForm').hidden = true;
+  go('join');
+}
+
+$('#acctOut').onclick = () => { srvLogout(); leave(); toast('Signed out'); };
+let acctDo = '';
+const acctAsk = (what) => () => {
+  acctDo = what;
+  const pw = what === 'password';
+  $('#acctForm').hidden = false;
+  $('#acctNewRow').hidden = !pw;
+  $('#acctGo').textContent = pw ? 'Save new password' : 'Delete my account for good';
+  $('#acctGo').classList.toggle('danger', !pw);
+  $('#acctHint').textContent = pw ? 'Your other devices will be signed out.'
+    : 'This removes your account, playlists and devices. It cannot be undone.';
+  $('#acctNow').value = $('#acctNew').value = '';
+  $('#acctNow').focus();
+};
+$('#acctPw').onclick = acctAsk('password');
+$('#acctClose').onclick = acctAsk('close');
+$('#acctForm').onsubmit = (ev) => {
+  ev.preventDefault();
+  const pw = acctDo === 'password', current = $('#acctNow').value, next = $('#acctNew').value;
+  if (!current || (pw && next.length < 8)) return void ($('#acctHint').textContent = pw
+    ? 'Enter your current password, and a new one of at least 8 characters.' : 'Enter your password to delete the account.');
+  working($('#acctGo'), pw ? 'Saving…' : 'Deleting…', async () => {
+    try {
+      await srvAuthed(pw ? '/me/password' : '/me/close', { method:'POST', headers:{ 'content-type':'application/json' },
+        body: JSON.stringify(pw ? { current, next } : { password: current }) });
+      $('#acctForm').hidden = true;
+      if (!pw) leave();
+      toast(pw ? 'Password changed' : 'Your account has been deleted');
+    } catch(e){ $('#acctHint').textContent = String((e && e.message) || e); }
+  });
+};
 
 function adminPanels(){
   const on = isAdmin();
@@ -6903,7 +7222,19 @@ $('#loadBtn').onclick = async () => {
   const btn = $('#loadBtn');
   btn.disabled = true;
   try {
-    if (tab === 'url'){
+    if (isCustomer() && (tab === 'url' || tab === 'xc')){
+      /* Saved before it is tried: a playlist this browser may not open is
+         still one the app on the television can. */
+      setMsg('Saving to your account…', 'work');
+      const body = tab === 'url' ? { kind:'m3u_url', url: $('#m3uUrl').value.trim() }
+        : { kind:'xtream', url: normHost($('#xcHost').value), username: $('#xcUser').value.trim(), password: $('#xcPass').value };
+      if (!body.url) throw new Error(tab === 'url' ? 'Paste a playlist URL first.' : 'Server, username and password are all needed.');
+      const { playlist } = await srvAuthed('/me/playlists', { method:'POST',
+        headers:{ 'content-type':'application/json' }, body: JSON.stringify(body) });
+      ['m3uUrl','xcHost','xcUser','xcPass'].forEach(id => { $('#' + id).value = ''; });
+      const got = await loadSaved(playlist.id, (m) => setMsg(m, 'work'));
+      adopt(got.items, { type:'saved', id: playlist.id, name: playlist.name }, playlist.name, null, got.shows);
+    } else if (tab === 'url'){
       const url = $('#m3uUrl').value.trim();
       if (!url) throw new Error('Paste a playlist URL first.');
       setMsg('Fetching playlist…', 'work');
@@ -6972,7 +7303,10 @@ $('#loadBtn').onclick = async () => {
    form: choose one to remove, or add this one back. The password is still in
    its box, because it is only cleared once signing in has worked. */
 let srvSwap;                             // the device to remove, for the next attempt
-function srvRefused(e){
+function srvRefused(e, retry, host){
+  const again = retry || (() => $('#loadBtn').click());
+  if (host) host.appendChild($('#srvLimit'));
+  else $('.pane[data-pane="srv"]').appendChild($('#srvLimit'));
   const d = (e && e.detail) || {};
   const list = $('#srvLimitList');
   if (e && e.code === 'device_limit' && Array.isArray(d.devices)){
@@ -6982,7 +7316,7 @@ function srvRefused(e){
       ? 'This account has ' + d.devices.length + ' devices registered. Remove them one at a time until this one fits.'
       : 'Choose one to remove, and this device takes its place. The one you remove is signed out.';
     list.textContent = '';
-    d.devices.forEach(x => list.appendChild(devRow(x, () => { srvSwap = x.id; $('#loadBtn').click(); })));
+    d.devices.forEach(x => list.appendChild(devRow(x, () => { srvSwap = x.id; again(); })));
   } else if (e && e.code === 'device_removed'){
     setMsg('', '');
     $('#srvLimitTitle').textContent = 'This device was removed';
@@ -6992,7 +7326,7 @@ function srvRefused(e){
     b.setAttribute('data-f', '');
     b.textContent = 'Add this device again';
     /* A new key makes it a new device, which is what the server requires. */
-    b.onclick = () => { store.del(K.dev); $('#loadBtn').click(); };
+    b.onclick = () => { store.del(K.dev); again(); };
     list.appendChild(b);
   } else return false;
   $('#srvLimit').hidden = false;
@@ -7205,6 +7539,9 @@ netState();
    RESTORE LAST SESSION
    ================================================================ */
 async function restore(force){
+  if (service && !srvState()){ go('join'); return; }
+  if (isCustomer() && state.canWatch === false){ go('join'); return; }
+  if (isCustomer() && !state.source) return openMine().catch(() => go('playlist'));
   const src = state.source;
   if (!src){ go('playlist'); return; }
 
@@ -7215,6 +7552,7 @@ async function restore(force){
   try {
     let items, shows = null, srvMovies = null;
     if (src.type === 'url') items = parseM3U(await fetchText(src.url));
+    else if (src.type === 'saved'){ const got = await loadSaved(src.id, () => {}); items = got.items; shows = got.shows; }
     else if (src.type === 'server'){
       /* The tokens are what is kept, so coming back is a reconnection
          rather than another sign-in. Everything comes from the account, so a
@@ -7271,7 +7609,7 @@ updateNow();
 go('home', { keepFocus:true });
 document.addEventListener('hlsready', refreshSettings, { once:true });
 /* After the reload, which may itself choose a screen. */
-restore(false).finally(backFromStripe);
+askService().then(() => restore(false)).finally(backFromStripe);
 
 })();
 </script>

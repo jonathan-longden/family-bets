@@ -180,16 +180,22 @@ private fun Telly() {
         }
     }
 
+    /** A household's stars are on the server. A customer's channels are not, so theirs stay here. */
+    suspend fun loadLibrary(env: Environment): Pair<List<Channel>, Set<String>> = withContext(Dispatchers.IO) {
+        server.library(env) to
+            if (env.account.customer) store.favourites
+            else server.favourites().mapNotNull { it.serverId?.let { id -> "srv:" + id } }.toSet()
+    }
+
     /** One attempt. [removeDevice] is the one chosen to make way, if any. */
     fun signIn(username: String, password: String, removeDevice: Long? = null) {
         load("Signing in…") {
             val env = server.signIn(serverStore.endpoint.orEmpty(), username, password, removeDevice)
-            val list = server.channels()
-            val favs = server.favourites()
+            val (list, favs) = loadLibrary(env)
             withContext(Dispatchers.Main) {
                 environment = env
                 channels = list
-                favourites = favs.mapNotNull { it.serverId?.let { id -> "srv:" + id } }.toSet()
+                favourites = favs
                 serverMode = true
                 screen = Screen.CHANNELS
             }
@@ -201,18 +207,6 @@ private fun Telly() {
             if (remove != null) server.removeDevice(remove)
             val got = server.devices()
             withContext(Dispatchers.Main) { devices = got }
-        }
-    }
-
-    fun loadFromServer() {
-        load("Loading your channels…") {
-            val list = server.channels()
-            withContext(Dispatchers.Main) {
-                channels = list
-                favourites = server.favourites().mapNotNull { it.serverId?.let { id -> "srv:" + id } }.toSet()
-                current = null
-                screen = Screen.CHANNELS
-            }
         }
     }
 
@@ -230,10 +224,9 @@ private fun Telly() {
                         screen = Screen.LOGIN
                     } else {
                         environment = env
-                        val list = withContext(Dispatchers.IO) { server.channels() }
-                        val favs = withContext(Dispatchers.IO) { server.favourites() }
+                        val (list, favs) = loadLibrary(env)
                         channels = list
-                        favourites = favs.mapNotNull { it.serverId?.let { id -> "srv:" + id } }.toSet()
+                        favourites = favs
                         screen = Screen.CHANNELS
                     }
                 } catch (e: Exception) {
@@ -392,7 +385,8 @@ private fun Telly() {
                             favourites = favourites,
                             resume = remember(channels, current) { channels.firstOrNull { it.id == store.lastChannelId } },
                             busy = busy,
-                            message = message,
+                            message = message ?: "There are no playlists on your account yet. Sign in to Telly in a web browser to add one."
+                                .takeIf { busy == null && environment?.account?.customer == true && channels.isEmpty() },
                             onToggleFavourite = toggle,
                             onPlay = play
                         ) { ChannelsScreen(channels, favourites, current, busy, toggle, play) }
