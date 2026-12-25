@@ -34,6 +34,20 @@ jobs:
       - name: Unit-test the playlist and Xtream logic
         run: gradle --project-dir telly/android/core test
 
+      # The same test signature each time, so a new build installs over the last
+      # one instead of asking for an uninstall. Kept in the cache, not in the
+      # repository, which is public.
+      - name: Keep the test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: telly-debug-keystore
+
+      - name: Make one the first time
+        run: |
+          mkdir -p ~/.android
+          test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Build the debug APK
         run: gradle --project-dir telly/android assembleDebug
 

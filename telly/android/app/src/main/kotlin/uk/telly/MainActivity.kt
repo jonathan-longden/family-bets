@@ -1,7 +1,9 @@
 package uk.telly
 
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -34,6 +36,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -73,7 +78,45 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fillTheScreen()
         setContent { TellyTheme { Telly() } }
+    }
+
+    /**
+     * The sky runs under everything, the camera cut-out included. The content
+     * keeps clear of both by its own padding.
+     */
+    private fun fillTheScreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        hideBars()
+    }
+
+    /** True while a channel is on, when the clock and battery go as well. */
+    var watching = false
+        set(value) { field = value; hideBars() }
+
+    /**
+     * Android's back and home bar is put away. A swipe in from the edge brings
+     * it back for a moment.
+     */
+    private fun hideBars() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            isAppearanceLightStatusBars = false
+            hide(WindowInsetsCompat.Type.navigationBars())
+            if (watching) hide(WindowInsetsCompat.Type.statusBars()) else show(WindowInsetsCompat.Type.statusBars())
+        }
+    }
+
+    /** Android puts the bar back after a dialog or another app has been in front. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideBars()
     }
 }
 
@@ -225,7 +268,7 @@ private fun Telly() {
     BackHandler(enabled = screen == Screen.DEVICES) { message = null; screen = Screen.CHANNELS }
 
     Surface(color = Color.Transparent, contentColor = Txt, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             TopBar(
                 onSources = {
                     if (serverMode) {
@@ -753,8 +796,13 @@ private fun PlayerScreen(
     onFailure: (Exception) -> Unit,
     onClose: () -> Unit
 ) {
-    BackHandler { onClose() }        // back to the channels, not out of the app
     val ctx = LocalContext.current
+    DisposableEffect(Unit) {
+        val activity = ctx as? MainActivity
+        activity?.watching = true
+        onDispose { activity?.watching = false }
+    }
+    BackHandler { onClose() }        // back to the channels, not out of the app
     var error by remember(channel.id) { mutableStateOf<String?>(null) }
     var buffering by remember(channel.id) { mutableStateOf(true) }
     var url by remember(channel.id) { mutableStateOf(if (channel.needsTicket) null else channel.url) }
@@ -837,7 +885,7 @@ private fun PlayerScreen(
 
         TextButton(
             onClick = onClose,
-            modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+            modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)
         ) { Text("‹ Channels", color = Gold) }
     }
 }
