@@ -2,32 +2,37 @@ import { openDb, nowIso } from '../db/index.js';
 import { deviceLimit, notFound } from '../lib/errors.js';
 
 /**
- * A device is remembered by a key the client generates once and keeps. The
- * limit is counted over devices that still have a live session, so signing out
- * on the old television frees the slot without an administrator.
+ * A device is remembered by a key the client generates once and keeps.
+ *
+ * The limit is counted over registered devices: every one that has not been
+ * removed, whether or not it is signed in. Signing out, or a session running
+ * out, does not free a slot. Removing the device does.
+ *
+ * IMMEDIATE takes SQLite's write lock before the count is read, so two
+ * registrations cannot both see the last slot free, even from two processes.
  */
 export function registerDevice(userId, { key, name, platform, appVersion, ip }, maxDevices) {
   const db = openDb();
-  const now = nowIso();
-  const existing = db.prepare('SELECT * FROM devices WHERE user_id = ? AND device_key = ?').get(userId, key);
+  return db.transaction(() => {
+    const now = nowIso();
+    const existing = db.prepare('SELECT * FROM devices WHERE user_id = ? AND device_key = ?').get(userId, key);
 
-  if (existing) {
-    if (existing.revoked_at) throw notFound('This device has been removed from the account.');
-    db.prepare('UPDATE devices SET name = ?, platform = ?, app_version = ?, last_seen_at = ?, last_ip = ? WHERE id = ?')
-      .run(name || existing.name, platform || existing.platform, appVersion || existing.app_version, now, ip || '', existing.id);
-    return db.prepare('SELECT * FROM devices WHERE id = ?').get(existing.id);
-  }
+    if (existing) {
+      if (existing.revoked_at) throw notFound('This device has been removed from the account.');
+      db.prepare('UPDATE devices SET name = ?, platform = ?, app_version = ?, last_seen_at = ?, last_ip = ? WHERE id = ?')
+        .run(name || existing.name, platform || existing.platform, appVersion || existing.app_version, now, ip || '', existing.id);
+      return db.prepare('SELECT * FROM devices WHERE id = ?').get(existing.id);
+    }
 
-  const active = db.prepare(`SELECT COUNT(DISTINCT d.id) AS n FROM devices d
-      JOIN sessions s ON s.device_id = d.id
-      WHERE d.user_id = ? AND d.revoked_at IS NULL AND s.revoked_at IS NULL
-        AND s.refresh_expires_at > ?`).get(userId, now).n;
-  if (active >= maxDevices) throw deviceLimit(maxDevices);
+    const registered = db.prepare('SELECT COUNT(*) AS n FROM devices WHERE user_id = ? AND revoked_at IS NULL')
+      .get(userId).n;
+    if (registered >= maxDevices) throw deviceLimit(maxDevices);
 
-  const info = db.prepare(`INSERT INTO devices (user_id, device_key, name, platform, app_version, last_seen_at, last_ip, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(userId, key, name || 'Device', platform || '', appVersion || '', now, ip || '', now);
-  return db.prepare('SELECT * FROM devices WHERE id = ?').get(Number(info.lastInsertRowid));
+    const info = db.prepare(`INSERT INTO devices (user_id, device_key, name, platform, app_version, last_seen_at, last_ip, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(userId, key, name || 'Device', platform || '', appVersion || '', now, ip || '', now);
+    return db.prepare('SELECT * FROM devices WHERE id = ?').get(Number(info.lastInsertRowid));
+  }).immediate();
 }
 
 export function listDevices(userId) {
@@ -36,14 +41,22 @@ export function listDevices(userId) {
       FROM devices d WHERE d.user_id = ? ORDER BY d.created_at`).all(nowIso(), userId);
 }
 
+/**
+ * Remove a device from an account, which frees its slot and ends its sessions.
+ * The account is part of every statement: a device id is a small number that
+ * anybody can guess, and it must not reach somebody else's sessions.
+ */
 export function revokeDevice(userId, deviceId) {
   const db = openDb();
-  const now = nowIso();
-  const tx = db.transaction(() => {
-    db.prepare('UPDATE devices SET revoked_at = ? WHERE id = ? AND user_id = ?').run(now, deviceId, userId);
-    db.prepare('UPDATE sessions SET revoked_at = ? WHERE device_id = ? AND revoked_at IS NULL').run(now, deviceId);
-  });
-  tx();
+  db.transaction(() => {
+    if (!db.prepare('SELECT 1 FROM devices WHERE id = ? AND user_id = ?').get(deviceId, userId))
+      throw notFound('No such device on this account.');
+    const now = nowIso();
+    db.prepare('UPDATE devices SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL')
+      .run(now, deviceId, userId);
+    db.prepare('UPDATE sessions SET revoked_at = ? WHERE device_id = ? AND user_id = ? AND revoked_at IS NULL')
+      .run(now, deviceId, userId);
+  }).immediate();
 }
 
 export function touch(deviceId, ip) {

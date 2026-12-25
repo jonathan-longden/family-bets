@@ -20,7 +20,7 @@ than a rewrite.
     cd telly/server
     npm install
     node bin/telly-admin.js create-admin youradmin 'a good password'
-    node bin/telly-admin.js add-user john 'johns password' 2
+    node bin/telly-admin.js add-user john 'johns password' 3
     node bin/telly-admin.js add-source "House playlist" m3u_url https://example.com/playlist.m3u
     node bin/telly-admin.js sync 1
     node bin/telly-admin.js assign john 1
@@ -45,6 +45,10 @@ Then point the app at `http://your-pc-ip:8443`. `npm test` runs the suite.
 
     node bin/telly-admin.js list        # everything, with its last error if it has one
 
+    # what is registered to an account, and freeing a slot
+    node bin/telly-admin.js devices john
+    node bin/telly-admin.js remove-device john 4
+
 After the first run the server refreshes playlists, guides and media folders on
 its own — every five minutes it looks for anything due.
 
@@ -54,7 +58,7 @@ its own — every five minutes it looks for anything due.
 |---|---|
 | Accounts | users, roles, enable/disable, expiry dates, password resets |
 | Sessions | opaque access + refresh tokens, rotation, revocation |
-| Devices | a device limit per account, with named devices an admin can remove |
+| Devices | three registered devices per account by default, removable by the customer or an admin |
 | Entitlement | which sources and which sections of the app each user may open |
 | Playlists | fetching and parsing M3U and Xtream, cached as channel rows |
 | Metadata | channels, categories, live/movie/series, search |
@@ -80,6 +84,9 @@ its own — every five minutes it looks for anything due.
   route that does not exist rather than one that is open by accident.
 - **Input is validated** by JSON schema at the edge, before any work happens.
 - **Rate limiting** on sign-in and on the API generally.
+- **Other websites are kept out by default.** Under `NODE_ENV=production` a
+  browser page on another origin may call the API only if
+  `TELLY_CORS_ORIGINS` names it. See [Browser origins](#browser-origins-cors).
 - **A client-provided path is never trusted, because there is no way to send
   one.** Nothing in the API takes a filesystem path: a client holds a movie id
   or an episode id, the server looks the row up in SQLite, and before anything
@@ -195,11 +202,86 @@ its own — every five minutes it looks for anything due.
 
 Nothing in the code assumes a location. Copy the directory, bring `data/` if
 you want the accounts, set `TELLY_SECRET`, and put TLS in front of it
-(`TELLY_TRUST_PROXY=true` behind a reverse proxy). Change the endpoint in the
+(`TELLY_TRUST_PROXY=true` behind a reverse proxy). Set `NODE_ENV=production`,
+which turns off the home-network CORS allowance. Change the endpoint in the
 app. The SQL is deliberately portable: swapping SQLite for Postgres is a driver
 change, not a redesign.
 
+### Browser origins (CORS)
+
+The app this server serves shares its origin, and native apps have none, so
+neither needs any of this. It is for a browser page hosted somewhere else.
+
+    NODE_ENV=production
+    TELLY_CORS_ORIGINS=https://portal.example.com,https://www.example.com
+
+| | `TELLY_CORS_ORIGINS` set | unset |
+|---|---|---|
+| `NODE_ENV=production` | only those origins | none |
+| anything else | those, plus this machine and the home network | this machine and the home network |
+
+An entry is a scheme, a host and an optional port. The server refuses to start
+on a wildcard or a malformed entry. CORS decides what a *browser* lets another
+site read; signing in is still what protects the API.
+
+**Changed:** every origin used to be allowed. A copy of the app on another
+public address, GitHub Pages included, now has to be listed.
+
+## Devices
+
+An account has a number of registered devices, three unless
+`TELLY_DEFAULT_MAX_DEVICES` or the account says otherwise. A device registers
+the first time it signs in and stays registered.
+
+- Signing out, being switched off or a session expiring **does not** free a slot.
+- A registered device can always sign in again without using another.
+- At the limit, a new device gets `409 device_limit` until one is removed with
+  `DELETE /api/v1/me/devices/:id`, by an administrator, or with
+  `telly-admin.js remove-device`.
+- Removing a device ends its sessions, and that install cannot register again.
+  Clearing the app's data makes it a new device.
+- The count and the insert share one write transaction, so simultaneous
+  sign-ins cannot exceed the limit.
+
+## The commercial foundation
+
+`009_commercial.sql` adds three tables: `subscriptions`, `payment_events` and
+`subscription_entitlements`. **Billing is not live.** Nothing reads or writes
+them yet: there is no checkout, trial, renewal or webhook, and an account's
+access is still decided by `enabled` and `expires_at`.
+
+A subscription starts as `incomplete`, which grants nothing, so a trial can
+only come from code that has verified the provider's confirmation.
+`payment_events` is unique on provider and event id, so a repeated webhook can
+be recognised. No card details belong in any of them.
+
+To settle before billing is built: deleting a user also deletes their
+subscription rows. It does not cancel anything at the payment provider, and
+financial records may have to be kept.
+
+### Upgrading
+
+1. Stop the server and copy the whole `data/` folder somewhere safe.
+2. Update the code, run `npm ci`, and start the server. Migrations run once,
+   on their own, and a failed one is rolled back.
+
+Accounts, devices and sessions are not modified. Two things to know:
+
+- **Existing accounts keep the limit they have**, which was two by default.
+  Only new accounts get three. Raise one with
+  `PATCH /api/v1/admin/users/:id` and `{"maxDevices": 3}`.
+- **Old devices now count.** Every device an account ever signed in on and
+  never removed is still registered. They all keep working, even above the
+  limit, but a new one is refused until enough are removed.
+
+To go back, restore the copy of `data/` with the old code. The old code also
+runs against the new database, because it ignores the extra tables.
+
 ## What is not built yet
+
+- **Billing**, as above, and **a screen for managing devices**. The API is
+  there, but neither the web app nor the Android app has a page for it, so at
+  the limit somebody signed out everywhere needs an administrator.
 
 - **A metadata provider.** Titles, years, seasons and episodes come from the
   filenames and the folders above them, and the technical details from

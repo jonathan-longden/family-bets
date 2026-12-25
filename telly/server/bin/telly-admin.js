@@ -4,6 +4,8 @@
  *
  *   node bin/telly-admin.js create-admin <username> <password>
  *   node bin/telly-admin.js add-user <username> <password> [maxDevices]
+ *   node bin/telly-admin.js devices <username>
+ *   node bin/telly-admin.js remove-device <username> <deviceId>
  *   node bin/telly-admin.js add-source <name> m3u_url <url>
  *   node bin/telly-admin.js add-source <name> xtream <host> <user> <pass>
  *   node bin/telly-admin.js assign <username> <sourceId>
@@ -22,6 +24,7 @@
 import { writeSync } from 'node:fs';
 import { openDb } from '../src/db/index.js';
 import { createUser, findByUsername, listUsers } from '../src/services/users.js';
+import { listDevices, revokeDevice } from '../src/services/devices.js';
 import { createSource, listSources, assign, syncSource, publicSource, getSource }
   from '../src/services/sources.js';
 import { createRoot, listRoots, publicRoot, scanRoot, scanAll } from '../src/services/media.js';
@@ -50,6 +53,8 @@ function readUsage() {
 
   create-admin <username> <password>
   add-user     <username> <password> [maxDevices]
+  devices      <username>            the devices registered to an account
+  remove-device <username> <deviceId>  free its slot and sign it out
   add-source   <name> m3u_url <url>
   add-source   <name> xtream  <host> <username> <password>
   assign       <username> <sourceId>
@@ -86,6 +91,26 @@ try {
       if (!username || !password) usage(1);
       const u = await createUser({ username, password, maxDevices: maxDevices ? Number(maxDevices) : undefined });
       console.log(`User ${u.username} created (id ${u.id}, ${u.max_devices} devices).`);
+      break;
+    }
+    /* The way back in for an account whose devices are all lost, the
+       administrator's own included: it needs no sign-in. */
+    case 'devices':
+    case 'remove-device': {
+      const [username, deviceId] = args;
+      if (!username || (command === 'remove-device' && !deviceId)) usage(1);
+      const user = findByUsername(username);
+      if (!user) { console.error(`No user called ${username}.`); process.exit(1); }
+      if (command === 'remove-device') {
+        revokeDevice(user.id, Number(deviceId));
+        console.log(`Device ${deviceId} removed from ${user.username}.`);
+      }
+      const devices = listDevices(user.id).filter(d => !d.revoked_at);
+      console.log(`${user.username}: ${devices.length} of ${user.max_devices} devices registered.`);
+      for (const d of devices) {
+        console.log(`  ${String(d.id).padStart(3)}  ${d.name.padEnd(20)} ${d.platform.padEnd(10)} ` +
+          `last seen ${(d.last_seen_at || 'never').slice(0, 10)}${d.active_sessions ? '' : '  (signed out)'}`);
+      }
       break;
     }
     case 'add-source': {

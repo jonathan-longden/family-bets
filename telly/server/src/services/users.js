@@ -92,6 +92,12 @@ export function listUsers() {
                            FROM users ORDER BY username`).all();
 }
 
+/** One account as an administrator sees it: the same columns as listUsers(). */
+export function adminUser(user) {
+  const { id, username, display_name, role, enabled, expires_at, max_devices, created_at } = user;
+  return { id, username, display_name, role, enabled, expires_at, max_devices, created_at };
+}
+
 /** What the client is told about itself. Never the password columns. */
 export function publicUser(user) {
   return {

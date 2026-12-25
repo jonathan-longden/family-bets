@@ -20,7 +20,7 @@ export const sessionExpired = () => new ApiError(401, 'session_expired', 'Your s
 export const forbidden = (m = 'You are not allowed to do that.') => new ApiError(403, 'forbidden', m);
 export const accountDisabled = () => new ApiError(403, 'account_disabled', 'This account has been disabled. Contact whoever runs the server.');
 export const accountExpired = () => new ApiError(403, 'account_expired', 'This account has expired. Contact whoever runs the server.');
-export const deviceLimit = (max) => new ApiError(409, 'device_limit', `This account is already signed in on ${max} device${max === 1 ? '' : 's'}. Remove one to add another.`);
+export const deviceLimit = (max) => new ApiError(409, 'device_limit', `This account already has ${max} device${max === 1 ? '' : 's'} registered. Remove one to add another. Signing out does not remove a device.`);
 export const notFound = (m = 'Not found.') => new ApiError(404, 'not_found', m);
 /* A provider that offers no permitted way in cannot be switched on. A conflict
    rather than a bad request: nothing about the request is wrong, the provider

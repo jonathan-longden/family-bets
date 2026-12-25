@@ -5,6 +5,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { config } from './config.js';
 import { openDb } from './db/index.js';
+import { corsOrigin } from './lib/cors.js';
 import authPlugin from './plugins/auth.js';
 import authRoutes from './routes/auth.js';
 import meRoutes from './routes/me.js';
@@ -39,7 +40,7 @@ export async function buildServer({ logger = true } = {}) {
     disableRequestLogging: false
   });
 
-  await app.register(cors, { origin: true, credentials: false });
+  await app.register(cors, { origin: corsOrigin(config.cors), credentials: false });
 
   await app.register(rateLimit, {
     global: true,

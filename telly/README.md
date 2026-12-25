@@ -114,8 +114,9 @@ revoke, and nothing else:
   address is never in a page, a URL bar or `localStorage`.
 - **Favourites are the account's.** Starring on one device writes it
   through; the others have it next time they load.
-- **Devices are named and countable.** The account has a device limit, and
-  whoever runs the server can remove one.
+- **Devices are named and countable.** An account has three registered
+  devices by default. Signing out does not free a place; removing a device
+  does, and whoever runs the server can do that.
 
 Settings says which account is signed in, on which server, which playlists
 it carries, and offers the way out. Signing out drops the tokens and the

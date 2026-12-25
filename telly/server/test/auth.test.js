@@ -120,7 +120,7 @@ describe('sessions', () => {
 });
 
 describe('devices', () => {
-  test('a third device is refused while two are signed in', async () => {
+  test('a third device is refused on an account limited to two', async () => {
     const fresh = await import('../src/services/users.js');
     await fresh.createUser({ username: 'twodev', password: 'twodevpassword', maxDevices: 2 });
     const a = await login(app, 'twodev', 'twodevpassword', { key: 'dev-aaaaaaaa', name: 'Living Room' });

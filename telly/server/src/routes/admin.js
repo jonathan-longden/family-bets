@@ -1,4 +1,4 @@
-import { createUser, listUsers, setPassword, setEnabled, setSections, getUser, SECTIONS } from '../services/users.js';
+import { createUser, listUsers, setPassword, setEnabled, setSections, getUser, adminUser, SECTIONS } from '../services/users.js';
 import { listDevices, revokeDevice } from '../services/devices.js';
 import { createSource, updateSource, deleteSource, listSources, publicSource, assign, unassign,
          syncSource, getSource, ensureBuiltinSources, builtinCatalogue } from '../services/sources.js';
@@ -84,7 +84,7 @@ export default async function adminRoutes(app) {
       openDb().prepare('UPDATE users SET expires_at = ?, updated_at = ? WHERE id = ?').run(body.expiresAt, nowIso(), id);
     if (body.displayName !== undefined)
       openDb().prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?').run(body.displayName, nowIso(), id);
-    return { user: getUser(id) };
+    return { user: adminUser(getUser(id)) };
   });
 
   app.delete('/users/:id', async (request) => {

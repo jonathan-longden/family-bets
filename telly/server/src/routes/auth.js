@@ -38,7 +38,9 @@ export function environmentFor(user) {
       id: s.id, name: s.name, kind: s.kind, channelCount: s.channel_count, lastSyncedAt: s.last_synced_at
     })),
     devices: listDevices(user.id).map(d => ({
-      id: d.id, name: d.name, platform: d.platform, lastSeenAt: d.last_seen_at, active: d.active_sessions > 0
+      id: d.id, name: d.name, platform: d.platform, lastSeenAt: d.last_seen_at, active: d.active_sessions > 0,
+      /* A removed device stays listed but no longer takes up a slot. */
+      removed: Boolean(d.revoked_at)
     }))
   };
 }

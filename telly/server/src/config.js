@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseOrigins } from './lib/cors.js';
 
 function env(name, fallback) {
   const v = process.env[name];
@@ -63,6 +64,15 @@ export const config = {
   },
   // Behind nginx/Caddy this must be on so rate limiting sees real client IPs.
   trustProxy: bool('TELLY_TRUST_PROXY', 'false'),
+
+  /* Browser pages on another site that may call this API. In production that
+     is only what TELLY_CORS_ORIGINS names, and nothing when it is unset.
+     Otherwise pages on this machine or the home network are allowed too, so
+     developing against a local server needs no setup. */
+  cors: {
+    origins: parseOrigins(env('TELLY_CORS_ORIGINS', '')),
+    allowLocal: env('NODE_ENV', 'development') !== 'production'
+  },
 
   /* The app's own files, served from this server so the browser and the API
      share an origin — see routes/app.js. Default: the directory above this
@@ -294,7 +304,7 @@ export const config = {
   ],
 
   defaults: {
-    maxDevices: int('TELLY_DEFAULT_MAX_DEVICES', 2)
+    maxDevices: int('TELLY_DEFAULT_MAX_DEVICES', 3)
   }
 };
 

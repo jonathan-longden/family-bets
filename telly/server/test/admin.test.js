@@ -86,6 +86,27 @@ describe('managing accounts', () => {
     await app.inject({ method: 'PATCH', url: `/api/v1/admin/users/${id}`, headers: auth(adminToken), payload: { expiresAt: null } });
   });
 
+  test('no account reply carries password material', async () => {
+    const id = findByUsername('john').id;
+    const as = (method, url, payload) => app.inject({ method, url: `/api/v1/admin${url}`, headers: auth(adminToken), payload });
+    const patched = await as('PATCH', `/users/${id}`, { displayName: 'Johnny', maxDevices: 3 });
+    assert.equal(patched.statusCode, 200);
+    const { user } = patched.json();
+    assert.equal(user.display_name, 'Johnny');
+    assert.equal(user.max_devices, 3);
+    const listed = await as('GET', '/users');
+    assert.deepEqual(user, listed.json().users.find(u => u.id === id), 'the same shape as the list');
+
+    const created = await as('POST', '/users', { username: 'leakcheck', password: 'leakcheckpass' });
+    const row = findByUsername('john');
+    for (const res of [patched, listed, created, await as('PATCH', `/users/${id}`, { password: 'brandnewpassword' }),
+                       await as('GET', `/users/${id}/devices`)]) {
+      assert.ok(res.statusCode < 300);
+      assert.doesNotMatch(res.body, /password|_hash|_salt/);
+      assert.ok(!res.body.includes(row.password_hash) && !res.body.includes(row.password_salt));
+    }
+  });
+
   test('an admin cannot delete the account they are using', async () => {
     const id = findByUsername('boss').id;
     const res = await app.inject({ method: 'DELETE', url: `/api/v1/admin/users/${id}`, headers: auth(adminToken) });
