@@ -1,6 +1,5 @@
 package uk.telly.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,9 +23,8 @@ fun DevicesScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(T.Ink)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 48.dp, vertical = 44.dp)
+            .padding(horizontal = 24.dp, vertical = 44.dp)
     ) {
         Column(Modifier.widthIn(max = 720.dp)) {
             Eyebrow("Account")

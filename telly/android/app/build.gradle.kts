@@ -30,6 +30,15 @@ android {
 
     buildFeatures { compose = true }
 
+    // Screens drawn off-device by the unit tests, into build/screens.
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            it.systemProperty("roborazzi.test.record", "true")
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+        }
+    }
+
     // The playlist and Xtream logic lives in ../core, where it is plain Kotlin
     // and unit-tested without an emulator. The app compiles the same sources
     // rather than keeping a second copy of them.
@@ -66,4 +75,12 @@ dependencies {
     // Tokens are kept in encrypted preferences rather than plain ones: a
     // rooted or backed-up device should not hand over a session.
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
+    testImplementation(composeBom)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.26.0")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

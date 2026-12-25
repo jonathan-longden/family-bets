@@ -37,6 +37,17 @@ jobs:
       - name: Build the debug APK
         run: gradle --project-dir telly/android assembleDebug
 
+      - name: Draw the screens
+        run: gradle --project-dir telly/android testDebugUnitTest
+
+      - name: Attach the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: telly/android/app/build/screens
+          if-no-files-found: ignore
+
       - name: Keep the test report
         if: always()
         uses: actions/upload-artifact@v4

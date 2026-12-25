@@ -57,12 +57,15 @@ import uk.telly.core.api.Health
 import uk.telly.ui.ConnectScreen
 import uk.telly.ui.DevicesScreen
 import uk.telly.ui.LoginScreen
+import uk.telly.ui.ChannelArt
+import uk.telly.ui.LibraryScreen
+import uk.telly.ui.TellyTheme
 
-private val Ink = Color(0xFF160709)
-private val Panel = Color(0xFF210D10)
-private val Line = Color(0xFF5A3A38)
-private val Txt = Color(0xFFFFF6EC)
-private val Dim = Color(0xFFD8CBC3)
+private val Ink = Color(0xFF03060F)
+private val Panel = Color(0xFF0E1833)
+private val Line = Color(0xFF2A3D6B)
+private val Txt = Color(0xFFF4F7FF)
+private val Dim = Color(0xFFBCC8E0)
 private val Gold = Color(0xFFFFD48A)
 private val Bad = Color(0xFFFF6B78)
 
@@ -70,7 +73,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel)) { Telly() } }
+        setContent { TellyTheme { Telly() } }
     }
 }
 
@@ -221,7 +224,7 @@ private fun Telly() {
 
     BackHandler(enabled = screen == Screen.DEVICES) { message = null; screen = Screen.CHANNELS }
 
-    Surface(color = Ink, modifier = Modifier.fillMaxSize()) {
+    Surface(color = Color.Transparent, contentColor = Txt, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(
                 onSources = {
@@ -316,12 +319,8 @@ private fun Telly() {
                         onConnectServer = { health = null; message = null; screen = Screen.CONNECT }
                     )
 
-                    Screen.CHANNELS -> ChannelsScreen(
-                        channels = channels,
-                        favourites = favourites,
-                        current = current,
-                        busy = busy,
-                        onToggleFavourite = { ch ->
+                    Screen.CHANNELS -> {
+                        val toggle: (Channel) -> Unit = { ch ->
                             val on = favourites.contains(ch.id)
                             favourites = if (on) favourites - ch.id else favourites + ch.id
                             val id = ch.serverId
@@ -340,12 +339,21 @@ private fun Telly() {
                             } else {
                                 store.favourites = favourites
                             }
-                        },
-                        onPlay = { ch ->
+                        }
+                        val play: (Channel) -> Unit = { ch ->
                             current = ch
                             store.lastChannelId = ch.id
                         }
-                    )
+                        LibraryScreen(
+                            channels = channels,
+                            favourites = favourites,
+                            resume = remember(channels) { channels.firstOrNull { it.id == store.lastChannelId } },
+                            busy = busy,
+                            message = message,
+                            onToggleFavourite = toggle,
+                            onPlay = play
+                        ) { ChannelsScreen(channels, favourites, current, busy, toggle, play) }
+                    }
                 }
             }
         }
@@ -375,7 +383,7 @@ private fun TopBar(
     subtitle: String? = null
 ) {
     Row(
-        Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -631,7 +639,7 @@ private fun GoldButton(label: String, enabled: Boolean = true, onClick: () -> Un
 /* ----------------------------- channels ----------------------------- */
 
 @Composable
-private fun ChannelsScreen(
+internal fun ChannelsScreen(
     channels: List<Channel>,
     favourites: Set<String>,
     current: Channel?,
@@ -668,9 +676,9 @@ private fun ChannelsScreen(
             items(listOf("All channels", "Favourites") + groups) { name ->
                 val on = category == name
                 Box(
-                    Modifier.clip(RoundedCornerShape(999.dp))
+                    Modifier.clip(RoundedCornerShape(10.dp))
                         .background(if (on) Gold.copy(alpha = 0.16f) else Panel)
-                        .border(1.dp, if (on) Gold else Line, RoundedCornerShape(999.dp))
+                        .border(1.dp, if (on) Gold else Line, RoundedCornerShape(10.dp))
                         .clickable { category = name }
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) { Text(name, color = if (on) Gold else Dim, maxLines = 1) }
@@ -680,7 +688,7 @@ private fun ChannelsScreen(
         Spacer(Modifier.height(8.dp))
         Text(
             if (busy != null) busy else "${shown.size} of ${channels.size} channels",
-            color = Dim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp)
+            color = Dim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 18.dp)
         )
         Spacer(Modifier.height(6.dp))
 
@@ -717,42 +725,23 @@ private fun ChannelRow(
     ) {
         Text(
             ch.number.toString().padStart(2, '0'),
-            color = Dim, fontSize = 12.sp, modifier = Modifier.width(34.dp)
+            color = Dim, fontSize = 14.sp, modifier = Modifier.width(34.dp)
         )
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Panel),
-            contentAlignment = Alignment.Center
-        ) {
-            if (ch.logo.isNotEmpty()) {
-                AsyncImage(
-                    model = ch.logo,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(6.dp)
-                )
-            } else {
-                Text(initials(ch.name), color = Dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+        ChannelArt(ch, 16, Modifier.width(64.dp).height(46.dp), corner = 10.dp, padding = 6.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                ch.name,
+                ch.name, fontSize = 18.sp,
                 color = if (playing) Gold else Txt,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                fontWeight = if (playing) FontWeight.Bold else FontWeight.Normal
+                fontWeight = FontWeight.SemiBold
             )
-            Text(ch.group, color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ch.group, color = Dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = onToggleFavourite) {
             Text(if (favourite) "★" else "☆", color = if (favourite) Gold else Dim, fontSize = 20.sp)
         }
     }
-}
-
-private fun initials(name: String): String {
-    val words = name.split(Regex("\\s+")).filter { it.isNotBlank() }
-    return words.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
 }
 
 /* ----------------------------- player ----------------------------- */
@@ -823,7 +812,7 @@ private fun PlayerScreen(
 
         if (error != null) {
             Column(
-                Modifier.fillMaxSize().background(Color(0xCC160709)).padding(28.dp),
+                Modifier.fillMaxSize().background(Color(0xCC03060F)).padding(28.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

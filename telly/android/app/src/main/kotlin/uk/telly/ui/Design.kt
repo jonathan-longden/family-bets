@@ -12,7 +12,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,22 +32,42 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import uk.telly.R
 
 /**
  * The same palette and the same shapes as the web app's redesign, so the
  * server screens look like part of Telly rather than a form bolted on.
  */
 object T {
-    val Ink = Color(0xFF160709)
-    val Panel = Color(0xFF210D10)
-    val Line = Color(0xFF5A3A38)
-    val Txt = Color(0xFFFFF6EC)
-    val Dim = Color(0xFFD8CBC3)
-    val Faint = Color(0xFFB09C93)
+    val Ink = Color(0xFF03060F)
+    val Panel = Color(0xFF0E1833)
+    val Line = Color(0xFF2A3D6B)
+    val Txt = Color(0xFFF4F7FF)
+    val Dim = Color(0xFFBCC8E0)
+    val Faint = Color(0xFF8E9BBB)
     val Gold = Color(0xFFFFD48A)
     val GoldSoft = Color(0x29FFD48A)
     val Bad = Color(0xFFFF6B78)
     val Ok = Color(0xFF4ADE80)
+}
+
+/** Barlow Semi Condensed, SIL Open Font License 1.1. */
+private val Barlow = FontFamily(
+    Font(R.font.barlow_regular, FontWeight.Normal), Font(R.font.barlow_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_bold, FontWeight.Bold), Font(R.font.barlow_extrabold, FontWeight.ExtraBold)
+)
+
+/** The colours, the lettering and the sky, once, around everything. */
+@Composable
+fun TellyTheme(content: @Composable () -> Unit) {
+    val base = Typography()
+    MaterialTheme(
+        colorScheme = darkColorScheme(background = T.Ink, surface = T.Panel, primary = T.Gold),
+        typography = base.copy(
+            bodyLarge = base.bodyLarge.copy(fontFamily = Barlow, letterSpacing = 0.sp),
+            labelLarge = base.labelLarge.copy(fontFamily = Barlow, fontSize = 17.sp, letterSpacing = 0.sp)
+        )
+    ) { Box(Modifier.fillMaxSize().nightSky()) { content() } }
 }
 
 /** A label in the house style: small, wide-tracked, quiet. */
@@ -57,8 +82,8 @@ fun Title(text: String, size: Int = 34) {
 }
 
 @Composable
-fun Body(text: String, color: Color = T.Dim, size: Int = 15) {
-    Text(text, color = color, fontSize = size.sp, lineHeight = (size * 1.5).sp)
+fun Body(text: String, color: Color = T.Dim, size: Int = 15, modifier: Modifier = Modifier) {
+    Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.5).sp)
 }
 
 /**
@@ -96,7 +121,7 @@ fun TvField(
                 onValueChange = onValueChange,
                 singleLine = true,
                 interactionSource = interaction,
-                textStyle = TextStyle(color = T.Txt, fontSize = 18.sp),
+                textStyle = TextStyle(color = T.Txt, fontSize = 18.sp, fontFamily = Barlow),
                 cursorBrush = SolidColor(T.Gold),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
                 visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,

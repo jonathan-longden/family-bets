@@ -1,6 +1,5 @@
 package uk.telly.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,9 +40,8 @@ fun LoginScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(T.Ink)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 48.dp, vertical = 44.dp),
+            .padding(horizontal = 24.dp, vertical = 44.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Box(Modifier.widthIn(max = 640.dp)) {
