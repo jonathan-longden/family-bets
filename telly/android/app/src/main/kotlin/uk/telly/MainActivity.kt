@@ -347,7 +347,7 @@ private fun Telly() {
                         LibraryScreen(
                             channels = channels,
                             favourites = favourites,
-                            resume = remember(channels) { channels.firstOrNull { it.id == store.lastChannelId } },
+                            resume = remember(channels, current) { channels.firstOrNull { it.id == store.lastChannelId } },
                             busy = busy,
                             message = message,
                             onToggleFavourite = toggle,
@@ -753,6 +753,7 @@ private fun PlayerScreen(
     onFailure: (Exception) -> Unit,
     onClose: () -> Unit
 ) {
+    BackHandler { onClose() }        // back to the channels, not out of the app
     val ctx = LocalContext.current
     var error by remember(channel.id) { mutableStateOf<String?>(null) }
     var buffering by remember(channel.id) { mutableStateOf(true) }

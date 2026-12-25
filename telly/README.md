@@ -279,7 +279,7 @@ stage between the curtains, in artwork that is either the source's own or a
 generated scene, and the library sits in rows beneath it. In Movies and Series
 a panel beside the wall shows the title that has the focus.
 
-**The banner** is that stage. The words sit on a plain dark wall to the left,
+**The banner** is that stage. The words sit on the night sky to the left,
 so they read whatever the picture is. A landscape picture fills the stage and a
 tall poster stands on it whole.
 

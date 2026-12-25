@@ -24,7 +24,13 @@ object Shelves {
 
     /** Known kinds first, then the playlist's biggest groups that none of them claimed. */
     fun of(channels: List<Channel>, extra: Int = 4): List<Shelf> {
-        val known = KNOWN.map { (title, test) -> Shelf(title, channels.filter { test.containsMatchIn(it.group) }) }
+        // By group rather than by channel: a panel has twenty thousand of one and fifty of the other.
+        val groups = channels.mapTo(LinkedHashSet()) { it.group }
+        val known = KNOWN
+            .map { (title, test) ->
+                val mine = groups.filterTo(HashSet()) { test.containsMatchIn(it) }
+                Shelf(title, channels.filter { it.group in mine })
+            }
             .filter { it.channels.isNotEmpty() }
         val claimed = known.flatMapTo(HashSet()) { s -> s.channels.map { it.id } }
         val rest = channels.filter { it.id !in claimed }.groupBy { it.group }

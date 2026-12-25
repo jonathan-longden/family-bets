@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -127,7 +128,7 @@ private fun Home(
             Body(busy ?: "Nothing loaded yet.", modifier = Modifier.padding(24.dp))
         }
         val rows = (if (starred.isEmpty()) emptyList() else listOf(Shelf(FAVOURITES, starred))) + shelves
-        items(rows, key = { "row:" + it.title }) { shelf -> Row(shelf, onPlay, onOpen) }
+        itemsIndexed(rows, key = { i, _ -> "row:$i" }) { _, shelf -> Row(shelf, onPlay, onOpen) }
     }
 }
 
@@ -141,7 +142,7 @@ private fun Stage(why: String, ch: Channel, favourite: Boolean, onPlay: () -> Un
             Body(ch.group, size = 17)
             Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TvButton("▶  Watch now", primary = true, onClick = onPlay)
+                TvButton("\u25B6\uFE0E  Watch now", primary = true, onClick = onPlay)
                 TvButton(if (favourite) "★" else "☆",
                     Modifier.semantics { contentDescription = if (favourite) "Remove from favourites" else "Add to favourites" },
                     onClick = onStar)
