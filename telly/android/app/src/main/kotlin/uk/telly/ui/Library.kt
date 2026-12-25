@@ -1,5 +1,6 @@
 package uk.telly.ui
 
+import android.graphics.drawable.BitmapDrawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,18 +20,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,13 +79,13 @@ fun LibraryScreen(
     BackHandler(enabled = tab != HOME) { tab = HOME }
 
     Column(Modifier.fillMaxSize()) {
-        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+        LazyRow(sides(), contentPadding = PaddingValues(horizontal = 12.dp)) {
             items(tabs) { name -> Tab(name, name == tab) { tab = name } }
         }
-        if (message != null) Notice(message, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+        if (message != null) Notice(message, modifier = sides().padding(horizontal = 18.dp, vertical = 8.dp))
         when (tab) {
             HOME -> Home(channels, starred, shelves, resume, busy, favourites, onToggleFavourite, onPlay) { tab = it }
-            LIVE -> list()
+            LIVE -> Box(sides()) { list() }
             FAVOURITES -> Wall(Shelf(FAVOURITES, starred), "Nothing here yet. Press the star on a channel to keep it here.", onPlay)
             else -> Wall(shelves.firstOrNull { it.title == tab } ?: Shelf(tab, emptyList()), "Nothing here in this playlist.", onPlay)
         }
@@ -121,69 +127,108 @@ private fun Home(
                     ?: channels.firstOrNull())
         }
     }
+    // The stage fits the screen it is on, so its buttons are never below the fold.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val height = (maxHeight - 16.dp).coerceIn(205.dp, 340.dp)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
         if (star != null) item(key = "stage") {
-            Stage(why, star, star.id in favourites, { onPlay(star) }, { onToggleFavourite(star) })
+            Stage(why, star, star.id in favourites, height, { onPlay(star) }, { onToggleFavourite(star) })
         } else item(key = "empty") {
-            Body(busy ?: "Nothing loaded yet.", modifier = Modifier.padding(24.dp))
+            Body(busy ?: "Nothing loaded yet.", modifier = sides().padding(24.dp))
         }
         val rows = (if (starred.isEmpty()) emptyList() else listOf(Shelf(FAVOURITES, starred))) + shelves
         itemsIndexed(rows, key = { i, _ -> "row:$i" }) { _, shelf -> Row(shelf, onPlay, onOpen) }
     }
+    }
 }
 
+/**
+ * One channel or film across the whole width, with its words on top. A proper
+ * picture fills the stage. A small or see-through logo would only blur if it
+ * were stretched, so that stands in the spotlight between the curtains.
+ */
 @Composable
-private fun Stage(why: String, ch: Channel, favourite: Boolean, onPlay: () -> Unit, onStar: () -> Unit) {
-    val words: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(why, color = T.Gold, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text(ch.name, color = T.Txt, fontSize = 42.sp, lineHeight = 42.sp, fontWeight = FontWeight.ExtraBold,
-                maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Body(ch.group, size = 17)
-            Spacer(Modifier.height(2.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TvButton("\u25B6\uFE0E  Watch now", primary = true, onClick = onPlay)
-                TvButton(if (favourite) "★" else "☆",
-                    Modifier.semantics { contentDescription = if (favourite) "Remove from favourites" else "Add to favourites" },
-                    onClick = onStar)
+private fun Stage(why: String, ch: Channel, favourite: Boolean, height: Dp, onPlay: () -> Unit, onStar: () -> Unit) {
+    val logo = remember(ch.id) { Shelves.logo(ch, Locale.getDefault().country) }
+    var picture by remember(ch.id) { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 640.dp
+        Box(Modifier.fillMaxWidth().height(if (wide) height else 430.dp)) {
+            // The artwork melts into the sky at its foot, rather than stopping at an edge.
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(Brush.verticalGradient(.72f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    }
+            ) {
+                if (!picture) Box(Modifier.fillMaxSize().drawBehind { curtains(if (wide) .7f else .5f) }) {
+                    ChannelArt(ch, 34, Modifier.align(if (wide) BiasAlignment(.52f, 0f) else BiasAlignment(0f, -.72f))
+                        .width(196.dp).aspectRatio(1.45f).shadow(24.dp, RoundedCornerShape(14.dp)))
+                }
+                if (logo.isNotEmpty()) AsyncImage(
+                    model = logo, contentDescription = null, contentScale = ContentScale.Crop,
+                    alignment = BiasAlignment(0f, -.4f), alpha = if (picture) 1f else 0f,
+                    onSuccess = { got ->
+                        val bitmap = (got.result.drawable as? BitmapDrawable)?.bitmap
+                        picture = bitmap != null && bitmap.width >= 400 && !bitmap.hasAlpha()
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(Modifier.fillMaxSize().background(
+                    if (wide) Brush.horizontalGradient(0f to T.Ink.copy(alpha = .92f), .38f to T.Ink.copy(alpha = .7f), .68f to Color.Transparent)
+                    else Brush.verticalGradient(.3f to Color.Transparent, .62f to T.Ink.copy(alpha = .85f), 1f to T.Ink)
+                ))
+            }
+            Column(
+                Modifier.align(if (wide) Alignment.CenterStart else Alignment.BottomStart).then(sides())
+                    .fillMaxWidth(if (wide) .55f else 1f).padding(horizontal = if (wide) 26.dp else 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(why, color = T.Gold, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(ch.name, color = T.Txt, fontSize = 40.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold,
+                    maxLines = if (height < 260.dp) 1 else 2, overflow = TextOverflow.Ellipsis)
+                Text(ch.group, color = T.Txt, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TvButton("\u25B6\uFE0E  Watch now", primary = true, onClick = onPlay)
+                    TvButton(if (favourite) "★" else "☆",
+                        Modifier.semantics { contentDescription = if (favourite) "Remove from favourites" else "Add to favourites" },
+                        onClick = onStar)
+                }
             }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 640.dp) Row(Modifier.height(300.dp), verticalAlignment = Alignment.CenterVertically) {
-            words(Modifier.weight(.8f).padding(horizontal = 26.dp))
-            Theatre(ch, Modifier.weight(1f).fillMaxHeight())
-        } else Column {
-            Theatre(ch, Modifier.fillMaxWidth().height(250.dp))
-            words(Modifier.padding(horizontal = 18.dp, vertical = 16.dp))
-        }
-    }
 }
 
-/** The stage itself: a spotlight, the channel in it, and the curtains held back. */
+/** Keeps words and buttons clear of a camera cut-out. The stage runs beneath it. */
 @Composable
-private fun Theatre(ch: Channel, modifier: Modifier) {
-    Box(modifier.drawBehind { curtains() }, contentAlignment = Alignment.Center) {
-        ChannelArt(ch, 34, Modifier.width(196.dp).aspectRatio(1.45f).shadow(24.dp, RoundedCornerShape(14.dp)))
-    }
-}
+private fun sides() = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
 
-private fun DrawScope.curtains() {
+/** The curtains held back at either side, with the spotlight falling at [at] across. */
+private fun DrawScope.curtains(at: Float) {
     val w = size.width
     val h = size.height
+    val c = w * at
+    val beam = minOf(w, h * 1.7f)
+    val cloth = minOf(w * .27f, h * .75f)
     drawRect(Color(0xFF0A1536))
     drawPath(
-        Path().apply { moveTo(w * .4f, 0f); lineTo(w * .6f, 0f); lineTo(w * .92f, h); lineTo(w * .08f, h); close() },
+        Path().apply {
+            moveTo(c - beam * .1f, 0f); lineTo(c + beam * .1f, 0f)
+            lineTo(c + beam * .42f, h); lineTo(c - beam * .42f, h); close()
+        },
         Brush.verticalGradient(listOf(Color(0x99FFE6B8), Color(0x1FFFD48A)))
     )
-    drawOval(Color(0x40FFD48A), Offset(w * .16f, h * .86f), Size(w * .68f, h * .2f))
+    drawOval(Color(0x40FFD48A), Offset(c - beam * .34f, h * .86f), Size(beam * .68f, h * .2f))
     fun side() {
         drawPath(Path().apply {
-            moveTo(0f, 0f); lineTo(w * .27f, 0f)
-            cubicTo(w * .25f, h * .4f, w * .19f, h * .72f, w * .07f, h); lineTo(0f, h); close()
-        }, Brush.horizontalGradient(listOf(Color(0xFF6E1220), Color(0xFFA82233)), 0f, w * .27f))
+            moveTo(0f, 0f); lineTo(cloth, 0f)
+            cubicTo(cloth * .93f, h * .4f, cloth * .7f, h * .72f, cloth * .26f, h); lineTo(0f, h); close()
+        }, Brush.horizontalGradient(listOf(Color(0xFF6E1220), Color(0xFFA82233)), 0f, cloth))
         for (i in 1..4) {
-            val top = w * .27f * i / 5f
+            val top = cloth * i / 5f
             drawPath(Path().apply {
                 moveTo(top, 0f); cubicTo(top * .94f, h * .4f, top * .72f, h * .72f, top * .27f, h)
             }, if (i % 2 == 0) Color(0x80500C17) else Color(0x66D5475A), style = Stroke(4.dp.toPx()))
@@ -195,7 +240,7 @@ private fun DrawScope.curtains() {
 
 @Composable
 private fun Row(shelf: Shelf, onPlay: (Channel) -> Unit, onOpen: (String) -> Unit) {
-    Column(Modifier.padding(top = 20.dp)) {
+    Column(sides().padding(top = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(shelf.title, color = T.Txt, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -211,9 +256,9 @@ private fun Row(shelf: Shelf, onPlay: (Channel) -> Unit, onOpen: (String) -> Uni
 
 @Composable
 private fun Wall(shelf: Shelf, empty: String, onPlay: (Channel) -> Unit) {
-    if (shelf.channels.isEmpty()) return Body(empty, modifier = Modifier.padding(24.dp))
+    if (shelf.channels.isEmpty()) return Body(empty, modifier = sides().padding(24.dp))
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp),
+        GridCells.Adaptive(150.dp), sides().fillMaxSize(), contentPadding = PaddingValues(18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)
     ) { items(shelf.channels, key = { it.id }) { Tile(it, Modifier) { onPlay(it) } } }
 }

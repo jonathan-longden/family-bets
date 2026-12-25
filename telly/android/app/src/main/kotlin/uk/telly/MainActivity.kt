@@ -267,7 +267,8 @@ private fun Telly() {
     BackHandler(enabled = screen == Screen.SETTINGS) { screen = beforeSettings }
 
     Surface(color = Color.Transparent, contentColor = Txt, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val across = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
             TopBar(
                 onSources = {
                     if (serverMode) {
@@ -286,7 +287,8 @@ private fun Telly() {
                 label = if (serverMode) "Sign out" else "Playlist",
                 subtitle = environment?.account?.displayName
             )
-            Box(Modifier.weight(1f)) {
+            // The library runs edge to edge and keeps its own words clear of the camera.
+            Box(Modifier.weight(1f).then(if (screen == Screen.CHANNELS) Modifier else across)) {
                 when (screen) {
                     Screen.CONNECT -> ConnectScreen(
                         initialEndpoint = serverStore.endpoint ?: "",
@@ -433,7 +435,8 @@ private fun TopBar(
     subtitle: String? = null
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(

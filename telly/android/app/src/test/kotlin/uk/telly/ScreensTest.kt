@@ -45,4 +45,6 @@ class ScreensTest {
     }
 
     @Test @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-xhdpi") fun tvHome() = shoot("tv-home") { Library() }
+
+    @Test @Config(sdk = [34], qualifiers = "w780dp-h360dp-land-xxhdpi") fun phoneSideways() = shoot("phone-sideways") { Library() }
 }
