@@ -58,12 +58,12 @@ import uk.telly.ui.ConnectScreen
 import uk.telly.ui.DevicesScreen
 import uk.telly.ui.LoginScreen
 
-private val Ink = Color(0xFF06070A)
-private val Panel = Color(0xFF12151C)
-private val Line = Color(0xFF262C36)
-private val Txt = Color(0xFFF3F5F9)
-private val Dim = Color(0xFF9AA5B4)
-private val Gold = Color(0xFFE7C17A)
+private val Ink = Color(0xFF160709)
+private val Panel = Color(0xFF210D10)
+private val Line = Color(0xFF5A3A38)
+private val Txt = Color(0xFFFFF6EC)
+private val Dim = Color(0xFFD8CBC3)
+private val Gold = Color(0xFFFFD48A)
 private val Bad = Color(0xFFFF6B78)
 
 class MainActivity : ComponentActivity() {
@@ -823,7 +823,7 @@ private fun PlayerScreen(
 
         if (error != null) {
             Column(
-                Modifier.fillMaxSize().background(Color(0xCC06070A)).padding(28.dp),
+                Modifier.fillMaxSize().background(Color(0xCC160709)).padding(28.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

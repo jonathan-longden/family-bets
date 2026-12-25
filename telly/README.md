@@ -28,11 +28,9 @@ the preview panel on Live TV, full screen, or a mini window in the corner
 when you wander off. Home has no slot, so a channel playing follows you
 there as that mini window. Playback is never interrupted by navigating.
 
-**The side rail** is the whole of the navigation, in the order the brief
-names: Home, Live TV, Movies, Series, Recordings, TV Guide, Favourites,
-Settings — then, below a divider, the shortcuts Sport, News and Add playlist.
-Movies, Series, Recordings and Favourites are the same collection screen with
-a different list in it.
+**The menu runs along the top**: Home, Live TV, Movies, Series, Recordings,
+TV Guide and Favourites, with search and settings at the right. Sport and News
+are tiles on Home, and adding a playlist is in Settings.
 
 **Add playlist** is a screen, not a modal: three large source cards with
 descriptions, then a spacious form.
@@ -246,7 +244,7 @@ aspect ratio, so a 16:9 panel fills edge to edge and a wider one does too.
 That canvas is then scaled to whatever viewport it finds itself in.
 
 This is what makes 1280×720, 1366×768, 1920×1080 and 3840×2160 the same
-picture at four sizes rather than four layouts. The rail is the same share of
+picture at four sizes rather than four layouts. The menu is the same share of
 the screen on all of them, the banner is the same height relative to it, the
 cards are the same size relative to it. A 4K panel gets the composition drawn
 twice as large, not twice as much of it.
@@ -276,17 +274,14 @@ instead.
 
 ## The home screen
 
-A side rail down the left carries the wordmark, then Home, Live TV, Movies,
-Series, Sport, News and Settings, with Favourites, TV Guide and Add playlist
-below a divider. It takes a fixed slice of the canvas, around an eighth; the
-content keeps the rest, and the top bar starts where the rail ends.
+The wordmark and the menu run along the top. Under them one title is on the
+stage between the curtains, in artwork that is either the source's own or a
+generated scene, and the library sits in rows beneath it. In Movies and Series
+a panel beside the wall shows the title that has the focus.
 
-**The banner** is the top of the panel rather than a card sitting on it: it
-runs from the rail to the right edge and up under the top bar, which stands
-down on home so it is not a second horizon across the picture. One title at a
-time, set large over artwork that fills the frame, with a gradient across from
-the left, another up from the bottom and a vignette around it, so the words
-hold over any picture.
+**The banner** is that stage. The words sit on a plain dark wall to the left,
+so they read whatever the picture is. A landscape picture fills the stage and a
+tall poster stands on it whole.
 
 It is a carousel of up to six: favourites first, then films, then series, then
 channels. A dot under the buttons for each, the current one lit, and pressing

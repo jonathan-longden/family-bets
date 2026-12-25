@@ -8,8 +8,8 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#06070a",
-  "theme_color": "#06070a",
+  "background_color": "#160709",
+  "theme_color": "#160709",
   "categories": ["entertainment", "video"],
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

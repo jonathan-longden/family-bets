@@ -33,14 +33,14 @@ import androidx.compose.ui.unit.sp
  * server screens look like part of Telly rather than a form bolted on.
  */
 object T {
-    val Ink = Color(0xFF06070A)
-    val Panel = Color(0xFF12151C)
-    val Line = Color(0xFF262C36)
-    val Txt = Color(0xFFF3F5F9)
-    val Dim = Color(0xFF9AA5B4)
-    val Faint = Color(0xFF6D7787)
-    val Gold = Color(0xFFE7C17A)
-    val GoldSoft = Color(0x29E7C17A)
+    val Ink = Color(0xFF160709)
+    val Panel = Color(0xFF210D10)
+    val Line = Color(0xFF5A3A38)
+    val Txt = Color(0xFFFFF6EC)
+    val Dim = Color(0xFFD8CBC3)
+    val Faint = Color(0xFFB09C93)
+    val Gold = Color(0xFFFFD48A)
+    val GoldSoft = Color(0x29FFD48A)
     val Bad = Color(0xFFFF6B78)
     val Ok = Color(0xFF4ADE80)
 }
@@ -85,9 +85,9 @@ fun TvField(
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(if (focused) T.GoldSoft else T.Panel)
-                .border(if (focused) 2.dp else 1.dp, if (focused) T.Gold else T.Line, RoundedCornerShape(16.dp))
+                .border(if (focused) 2.dp else 1.dp, if (focused) T.Gold else T.Line, RoundedCornerShape(12.dp))
                 .padding(horizontal = 20.dp, vertical = 18.dp)
         ) {
             if (value.isEmpty() && hint.isNotEmpty()) Text(hint, color = T.Faint, fontSize = 18.sp)
@@ -134,11 +134,11 @@ fun TvButton(
     Box(
         modifier
             .heightIn(min = 60.dp)
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(background)
             .border(
                 BorderStroke(if (focused) 2.dp else 1.dp, if (focused) T.Gold else T.Line),
-                RoundedCornerShape(999.dp)
+                RoundedCornerShape(12.dp)
             )
             .focusable(enabled, interaction)
             .clickable(enabled = enabled && !busy, interactionSource = interaction, indication = null) { onClick() }

@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.Telly" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#06070A</item>
-        <item name="android:statusBarColor">#06070A</item>
-        <item name="android:navigationBarColor">#06070A</item>
+        <item name="android:windowBackground">#160709</item>
+        <item name="android:statusBarColor">#160709</item>
+        <item name="android:navigationBarColor">#160709</item>
     </style>
 </resources>
