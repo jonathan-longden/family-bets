@@ -80,7 +80,14 @@ jobs:
           test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build the debug APK
-        run: gradle --project-dir telly/android assembleDebug -PtellyBuild=${{ github.run_number }}
+        run: TELLY_KEYSTORE="$HOME/.android/debug.keystore" gradle --project-dir telly/android assembleDebug -PtellyBuild=${{ github.run_number }}
+
+      - name: Check it is signed with that key
+        run: |
+          want=$(keytool -exportcert -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs telly/android/app/build/outputs/apk/debug/app-debug.apk | tee certs.txt
+          grep -qi "SHA-256 digest: $want" certs.txt
 
       - name: Draw the screens
         run: gradle --project-dir telly/android testDebugUnitTest

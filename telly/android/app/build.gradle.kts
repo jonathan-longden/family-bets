@@ -18,6 +18,17 @@ android {
         versionName = "1.$build"
     }
 
+    // Named outright: left to itself, the plugin looks in a folder that varies
+    // from machine to machine and makes a new key when it finds none.
+    System.getenv("TELLY_KEYSTORE")?.let { path ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(path)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         // Shops forbid an app updating itself, so only the direct copy does.
         debug { buildConfigField("boolean", "SELF_UPDATE", "true") }
