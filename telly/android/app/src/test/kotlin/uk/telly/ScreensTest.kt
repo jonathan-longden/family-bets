@@ -10,6 +10,9 @@ import org.robolectric.annotation.GraphicsMode
 import uk.telly.core.Channel
 import uk.telly.ui.LibraryScreen
 import uk.telly.ui.LoginScreen
+import uk.telly.ui.SettingsPanel
+import uk.telly.ui.UpdateState
+import uk.telly.core.AppRelease
 import uk.telly.ui.TellyTheme
 
 /** Draws the main screens on a phone and on a television, so a change can be looked at. */
@@ -36,6 +39,10 @@ class ScreensTest {
 
     @Test @Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi") fun phoneLogin() =
         shoot("phone-login") { LoginScreen("telly.example", "", false, null, null, false, { _, _, _ -> }, { _, _ -> }, {}) }
+
+    @Test @Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi") fun phoneSettings() = shoot("phone-settings") {
+        SettingsPanel("1.12", UpdateState.Ready(AppRelease(13, "Fixes the back button.", "", 0)), {}, {}, null, {})
+    }
 
     @Test @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-xhdpi") fun tvHome() = shoot("tv-home") { Library() }
 }

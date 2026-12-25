@@ -15,11 +15,31 @@ on:
       - 'telly/android/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Offer this build to everyone who has the app
+        type: boolean
+        default: false
+      notes:
+        description: What is new, in a sentence
+        type: string
+        default: ''
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.TELLY_SIGNING_KEY != '' }}
     steps:
+      - name: Only publish with the permanent key
+        if: inputs.publish && env.HAS_KEY != 'true'
+        run: |
+          echo "::error::Add the TELLY_SIGNING_KEY secret before publishing."
+          exit 1
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -37,19 +57,30 @@ jobs:
       # The same test signature each time, so a new build installs over the last
       # one instead of asking for an uninstall. Kept in the cache, not in the
       # repository, which is public.
+      - name: Use the permanent signing key
+        if: env.HAS_KEY == 'true'
+        env:
+          KEY: ${{ secrets.TELLY_SIGNING_KEY }}
+        run: |
+          mkdir -p ~/.android
+          printf %s "$KEY" | base64 -di > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey > /dev/null
+
       - name: Keep the test signing key
+        if: env.HAS_KEY != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: telly-debug-keystore
 
       - name: Make one the first time
+        if: env.HAS_KEY != 'true'
         run: |
           mkdir -p ~/.android
           test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build the debug APK
-        run: gradle --project-dir telly/android assembleDebug
+        run: gradle --project-dir telly/android assembleDebug -PtellyBuild=${{ github.run_number }}
 
       - name: Draw the screens
         run: gradle --project-dir telly/android testDebugUnitTest
@@ -76,3 +107,23 @@ jobs:
           name: telly-debug-apk
           path: telly/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: telly-debug-apk
+      - name: Offer it to the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          mv app-debug.apk telly.apk
+          gh release create "telly-android-${{ github.run_number }}" telly.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Telly for Android 1.${{ github.run_number }}" --notes "$NOTES"

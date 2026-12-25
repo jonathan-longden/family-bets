@@ -62,6 +62,7 @@ import uk.telly.core.api.Health
 import uk.telly.ui.ConnectScreen
 import uk.telly.ui.DevicesScreen
 import uk.telly.ui.LoginScreen
+import uk.telly.ui.SettingsScreen
 import uk.telly.ui.ChannelArt
 import uk.telly.ui.LibraryScreen
 import uk.telly.ui.TellyTheme
@@ -120,7 +121,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { CONNECT, LOGIN, SOURCES, CHANNELS, DEVICES }
+private enum class Screen { CONNECT, LOGIN, SOURCES, CHANNELS, DEVICES, SETTINGS }
 
 @Composable
 private fun Telly() {
@@ -132,6 +133,7 @@ private fun Telly() {
     val server = remember { ServerSession(serverStore) }
 
     var screen by remember { mutableStateOf(Screen.SOURCES) }
+    var beforeSettings by remember { mutableStateOf(Screen.SOURCES) }
     var channels by remember { mutableStateOf(listOf<Channel>()) }
     var favourites by remember { mutableStateOf(store.favourites) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -155,13 +157,16 @@ private fun Telly() {
         busy = null
     }
 
+    /** Where something finishing in the background leads, without pulling anybody out of Settings. */
+    fun arrive(at: Screen) { if (screen == Screen.SETTINGS) beforeSettings = at else screen = at }
+
     /** Turns any failure into a sentence, and a dead session into a login screen. */
     fun onApiFailure(e: Exception) {
         if (e is ApiException) {
             message = e.friendly()
             full = e.allowance
             removed = e.failure == ApiFailure.DEVICE_REMOVED
-            if (e.needsSignIn) { environment = null; screen = Screen.LOGIN }
+            if (e.needsSignIn) { environment = null; arrive(Screen.LOGIN) }
         } else {
             message = e.message ?: "That did not work."
         }
@@ -221,17 +226,17 @@ private fun Telly() {
                 try {
                     val env = withContext(Dispatchers.IO) { server.resume() }
                     if (env == null) {
-                        screen = Screen.LOGIN
+                        arrive(Screen.LOGIN)
                     } else {
                         environment = env
                         val (list, favs) = loadLibrary(env)
                         channels = list
                         favourites = favs
-                        screen = Screen.CHANNELS
+                        arrive(Screen.CHANNELS)
                     }
                 } catch (e: Exception) {
                     onApiFailure(e)
-                    if (screen != Screen.LOGIN) screen = Screen.LOGIN
+                    arrive(Screen.LOGIN)
                 } finally { busy = null }
             }
             return@LaunchedEffect
@@ -252,13 +257,14 @@ private fun Telly() {
                 withContext(Dispatchers.Main) {
                     channels = p.channels
                     current = p.channels.firstOrNull { it.id == store.lastChannelId }
-                    screen = Screen.CHANNELS
+                    arrive(Screen.CHANNELS)
                 }
             }
         }
     }
 
-    BackHandler(enabled = screen == Screen.DEVICES) { message = null; screen = Screen.CHANNELS }
+    BackHandler(enabled = screen == Screen.DEVICES) { message = null; screen = Screen.SETTINGS }
+    BackHandler(enabled = screen == Screen.SETTINGS) { screen = beforeSettings }
 
     Surface(color = Color.Transparent, contentColor = Txt, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -273,8 +279,8 @@ private fun Telly() {
                         }
                     } else screen = Screen.SOURCES
                 },
-                onDevices = if (serverMode && screen == Screen.CHANNELS) {
-                    { devices = null; screen = Screen.DEVICES; loadDevices() }
+                onSettings = if (screen != Screen.SETTINGS && screen != Screen.DEVICES) {
+                    { beforeSettings = screen; screen = Screen.SETTINGS }
                 } else null,
                 showSources = screen == Screen.CHANNELS,
                 label = if (serverMode) "Sign out" else "Playlist",
@@ -321,7 +327,14 @@ private fun Telly() {
                         busy = busy != null,
                         error = message,
                         onRemove = { d -> loadDevices(remove = d.id) },
-                        onBack = { message = null; screen = Screen.CHANNELS }
+                        onBack = { message = null; screen = Screen.SETTINGS }
+                    )
+
+                    Screen.SETTINGS -> SettingsScreen(
+                        onDevices = if (serverMode && environment != null) {
+                            { devices = null; screen = Screen.DEVICES; loadDevices() }
+                        } else null,
+                        onBack = { screen = beforeSettings }
                     )
 
                     Screen.SOURCES -> SourcesScreen(
@@ -414,7 +427,7 @@ private fun Telly() {
 @Composable
 private fun TopBar(
     onSources: () -> Unit,
-    onDevices: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
     showSources: Boolean,
     label: String = "Playlist",
     subtitle: String? = null
@@ -440,10 +453,10 @@ private fun TopBar(
             Text(subtitle, color = Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.weight(1f))
-        if (onDevices != null) TextButton(onClick = onDevices) { Text("Devices", color = Gold) }
         if (showSources) {
             TextButton(onClick = onSources) { Text(label, color = Gold) }
         }
+        if (onSettings != null) TextButton(onClick = onSettings) { Text("Settings", color = Gold) }
     }
 }
 

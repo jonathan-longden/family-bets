@@ -12,13 +12,18 @@ android {
         applicationId = "uk.telly"
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // The build workflow numbers each one, so Android can tell new from old.
+        val build = (findProperty("tellyBuild") as String?)?.toInt() ?: 1
+        versionCode = build
+        versionName = "1.$build"
     }
 
     buildTypes {
+        // Shops forbid an app updating itself, so only the direct copy does.
+        debug { buildConfigField("boolean", "SELF_UPDATE", "true") }
         release {
             isMinifyEnabled = false
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
     }
 
@@ -28,7 +33,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 
     // Screens drawn off-device by the unit tests, into build/screens.
     testOptions.unitTests {

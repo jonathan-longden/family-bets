@@ -79,6 +79,21 @@ The unit tests need nothing but a JDK:
 
     gradle --project-dir telly/android/core test
 
+## Updates
+
+Settings looks for a newer build and installs it. Builds come from this
+repository's GitHub releases, tagged `telly-android-<number>`, which the build
+workflow makes only when it is run by hand with **publish** ticked. Android
+asks before installing, and refuses a build signed with a different key.
+
+That key is the `TELLY_SIGNING_KEY` repository secret: a keystore in base64,
+alias `androiddebugkey`, passwords `android`. Publishing stops if it is
+missing. Losing it means everybody has to uninstall before the next update, so
+keep a copy. Without it, ordinary builds use a temporary key from the cache.
+
+A `release` build, the kind a shop would take, has neither the update button
+nor the permission to install.
+
 ## When something goes wrong
 
 Every failure has a name and a sentence rather than a status code: no server
